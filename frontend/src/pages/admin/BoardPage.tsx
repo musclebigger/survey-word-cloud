@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
 import { hostApi } from '../../lib/api';
-import type { BoardDetail, QuestionInput, QuestionResults } from '../../lib/types';
+import { getEffect } from '../../effects/registry';
+import type { BoardDetail, Question, QuestionInput, QuestionResults } from '../../lib/types';
 import { urls } from '../../lib/urls';
 import { exportResultsCsv } from './components/csv';
-import { EffectCard } from './components/EffectCard';
+import { EffectPicker } from './components/EffectPicker';
 import { InvitePanel } from './components/InvitePanel';
 import { QUESTION_TYPE_LABELS } from './components/labels';
-import { cleaned, compatibleEffects, toInputs } from './components/questions';
+import { cleaned, toInputs } from './components/questions';
 import { QuestionsEditor } from './components/QuestionsEditor';
 import { ResultsList } from './components/ResultsList';
 import { StatusBadge } from './components/StatusBadge';
 import { Link, navigate } from './router';
-import { useAction, useHostLive, useSession } from './session';
+import { useAction, useHostLive } from './session';
 
 interface BoardData {
   board: BoardDetail;
@@ -36,7 +37,6 @@ export function BoardPage({ boardId }: { boardId: string }) {
       <div className="admin-grid">
         <aside className="admin-side">
           <InvitePanel boardId={board.id} title={board.title} />
-          <EffectPanel board={board} refresh={live.refresh} />
         </aside>
         <section className="admin-stats">
           <QuestionsPanel board={board} refresh={live.refresh} />
@@ -53,7 +53,7 @@ function BoardHeader({ board, results, refresh }: { board: BoardDetail; results:
   useEffect(() => setTitle(board.title), [board.title]);
 
   const rename = () => title.trim() !== board.title && action.run(async () => {
-    await hostApi.updateBoard(board.id, { title });
+    await hostApi.renameBoard(board.id, title);
     await refresh();
   });
   const toggle = () => action.run(async () => {
@@ -91,46 +91,17 @@ function BoardHeader({ board, results, refresh }: { board: BoardDetail; results:
   );
 }
 
-/** Rebind the board to another effect that supports all of its questions. */
-function EffectPanel({ board, refresh }: { board: BoardDetail; refresh: () => Promise<void> }) {
-  const { effects, effect } = useSession();
-  const action = useAction();
-  const compatible = new Set(compatibleEffects(effects, board.questions).map((item) => item.id));
-  const current = effect(board.effect_id);
-
-  return (
-    <section className="controls">
-      <h2>Effect</h2>
-      <p>How this board’s results are shown on its screen. You can switch to any effect that supports these questions.</p>
-      <div className="effect-stack">
-        {current && <EffectCard effect={current} selected />}
-        {effects.filter((item) => item.id !== board.effect_id).map((item) => (
-          <EffectCard
-            key={item.id}
-            effect={item}
-            disabledReason={compatible.has(item.id) ? undefined : 'Does not support these questions'}
-            onSelect={() => action.run(async () => {
-              await hostApi.updateBoard(board.id, { effect_id: item.id });
-              await refresh();
-              return 'Effect changed.';
-            })}
-          />
-        ))}
-      </div>
-      {action.note && <p role="status">{action.note}</p>}
-    </section>
-  );
-}
-
-/** Edit questions while the board has no answers; afterwards they are locked until cleared. */
+/**
+ * Question content can be edited while the board has no answers; afterwards it is locked until
+ * the answers are cleared. Each question's effect can be changed at any time.
+ */
 function QuestionsPanel({ board, refresh }: { board: BoardDetail; refresh: () => Promise<void> }) {
-  const { effect } = useSession();
-  const boundEffect = effect(board.effect_id);
   const [draft, setDraft] = useState<QuestionInput[] | null>(null);
   const action = useAction();
   const locked = board.answer_count > 0;
 
   const save = () => draft && action.run(async () => {
+    if (draft.some((question) => !question.effect_id)) return 'Choose an effect for every question.';
     await hostApi.replaceQuestions(board.id, cleaned(draft));
     setDraft(null);
     await refresh();
@@ -147,11 +118,11 @@ function QuestionsPanel({ board, refresh }: { board: BoardDetail; refresh: () =>
     <section className="controls">
       <div className="panel-head">
         <h2>Questions</h2>
-        {!draft && !locked && boundEffect && <button className="outline small" onClick={() => setDraft(toInputs(board.questions))}>Edit</button>}
+        {!draft && !locked && <button className="outline small" onClick={() => setDraft(toInputs(board.questions))}>Edit questions</button>}
       </div>
-      {draft && boundEffect ? (
+      {draft ? (
         <form onSubmit={(event) => { event.preventDefault(); save(); }}>
-          <QuestionsEditor effect={boundEffect} value={draft} onChange={setDraft} />
+          <QuestionsEditor value={draft} onChange={setDraft} />
           <div className="button-row">
             <button className="primary" disabled={action.busy}>Save questions</button>
             <button type="button" className="quiet" onClick={() => setDraft(null)}>Cancel</button>
@@ -160,19 +131,43 @@ function QuestionsPanel({ board, refresh }: { board: BoardDetail; refresh: () =>
       ) : (
         <ol className="question-list">
           {board.questions.map((question) => (
-            <li key={question.id}>
-              <span>{question.prompt}</span>
-              <span className="chip">{QUESTION_TYPE_LABELS[question.type]}</span>
-              {question.options.length > 0 && <span className="muted options">{question.options.map((option) => option.label).join(' · ')}</span>}
-            </li>
+            <QuestionRow key={question.id} boardId={board.id} question={question} refresh={refresh} />
           ))}
         </ol>
       )}
-      {locked && <p className="hint">Questions are locked because this board has answers. Clear the answers to edit them.</p>}
+      {locked && <p className="hint">Question content is locked because this board has answers. Clear the answers to edit it; effects can still be changed.</p>}
       <div className="danger-zone">
         <button className="danger" onClick={clear} disabled={action.busy || board.answer_count === 0}>Clear all answers</button>
       </div>
       {action.note && <p role="status">{action.note}</p>}
     </section>
+  );
+}
+
+/** One question with its current effect; the effect can be switched at any time. */
+function QuestionRow({ boardId, question, refresh }: { boardId: string; question: Question; refresh: () => Promise<void> }) {
+  const [picking, setPicking] = useState(false);
+  const action = useAction();
+  const effectName = getEffect(question.effect_id)?.name ?? `Unavailable effect “${question.effect_id}”`;
+  const sample = { type: question.type, options: question.options.map((option) => option.label) };
+
+  const choose = (effectId: string) => action.run(async () => {
+    await hostApi.setQuestionEffect(boardId, question.id, effectId);
+    setPicking(false);
+    await refresh();
+  });
+
+  return (
+    <li>
+      <span>{question.prompt}</span>
+      <span className="chip">{QUESTION_TYPE_LABELS[question.type]}</span>
+      {question.options.length > 0 && <span className="muted options">{question.options.map((option) => option.label).join(' · ')}</span>}
+      <div className="question-effect">
+        <span className="muted">Effect: <strong>{effectName}</strong></span>
+        <button className="quiet small" onClick={() => setPicking(!picking)}>{picking ? 'Close' : 'Change effect'}</button>
+      </div>
+      {picking && <EffectPicker value={question.effect_id} sample={sample} onChange={choose} disabled={action.busy} />}
+      {action.note && <p className="error" role="alert">{action.note}</p>}
+    </li>
   );
 }

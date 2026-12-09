@@ -1,4 +1,4 @@
-import type { EffectItem, EffectRenderer, EffectSnapshot, FieldEffect } from '../types';
+import type { EffectDefinition, EffectItem, EffectSnapshot, FieldEffect } from '../types';
 import './blocks.css';
 
 /** [x %, y %, width %, intensity] for ranks 1–6. */
@@ -121,4 +121,9 @@ function mount(container: HTMLElement): FieldEffect {
   };
 }
 
-export const blocksEffect: EffectRenderer = { id: 'blocks', mount };
+export const blocksEffect: EffectDefinition = {
+  id: 'blocks',
+  name: '3D perspective field',
+  description: 'Top six answers as tilted 3D blocks; the leader is highlighted and rank changes animate.',
+  mount,
+};

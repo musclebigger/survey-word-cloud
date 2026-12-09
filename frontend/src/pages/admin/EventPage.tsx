@@ -5,7 +5,7 @@ import { absolute, urls } from '../../lib/urls';
 import { QrCode } from './components/QrCode';
 import { StatusBadge } from './components/StatusBadge';
 import { Link, navigate } from './router';
-import { useAction, useHostLive, useSession } from './session';
+import { useAction, useHostLive } from './session';
 
 /** All boards of one event, each with its own effect, QR and screen. */
 export function EventPage({ eventId }: { eventId: string }) {
@@ -24,7 +24,7 @@ export function EventPage({ eventId }: { eventId: string }) {
         <div>
           <Link to={urls.events()} className="back">← Events</Link>
           <h1>{event.name}</h1>
-          <p className="muted">{event.boards.length} {event.boards.length === 1 ? 'board' : 'boards'} · each board has its own effect, QR code and screen</p>
+          <p className="muted">{event.boards.length} {event.boards.length === 1 ? 'board' : 'boards'} · each board has its own QR code and screen</p>
         </div>
         <div className="button-row">
           <Link to={urls.newBoard(eventId)} className="button primary">New board</Link>
@@ -55,7 +55,6 @@ export function EventPage({ eventId }: { eventId: string }) {
 }
 
 function BoardCard({ board }: { board: BoardSummary }) {
-  const { effect } = useSession();
   return (
     <article className="board-card">
       <QrCode value={absolute(urls.join(board.id))} size={3} className="qr-thumb" />
@@ -64,7 +63,6 @@ function BoardCard({ board }: { board: BoardSummary }) {
           <h2>{board.title}</h2>
           <StatusBadge status={board.status} />
         </div>
-        <p className="muted">{effect(board.effect_id)?.name ?? board.effect_id}</p>
         <p className="muted">
           {board.question_count} {board.question_count === 1 ? 'question' : 'questions'} · {board.answer_count} {board.answer_count === 1 ? 'answer' : 'answers'}
         </p>

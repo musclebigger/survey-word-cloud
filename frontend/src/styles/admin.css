@@ -31,7 +31,6 @@
 .title-row { display: flex; align-items: center; gap: 12px; }
 .title-input { field-sizing: content; width: auto; min-width: 6ch; max-width: 100%; font-size: clamp(1.5rem, 2.8vw, 2.4rem); font-weight: 650; letter-spacing: -.05em; background: transparent; border: 1px solid transparent; padding: 2px 6px; margin-left: -7px; }
 .title-input:hover, .title-input:focus { border-color: #c4c4cd54; background: #1a1a24; }
-.section-title { margin: 8px 0 12px; font-size: 1rem; color: var(--muted); }
 .panel-head { display: flex; justify-content: space-between; align-items: center; }
 
 /* Events */
@@ -55,23 +54,21 @@
 
 .badge { display: inline-block; font-size: .72rem; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
 .badge.open { color: #1a1a24; background: var(--yellow); border-color: var(--yellow); }
-.chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .chip { display: inline-block; font-size: .72rem; padding: 2px 8px; border-radius: 99px; background: #44444f; color: #e5e5ed; white-space: nowrap; }
-.quiet-chip { background: transparent; border: 1px solid var(--line); color: var(--muted); }
 
 /* Effect cards */
-.effect-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
-.effect-stack { display: grid; gap: 8px; margin-top: 12px; }
+.effect-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 8px; }
+.field-label { margin: 8px 0 0; font-size: .78rem; color: var(--muted); }
+.question-effect { display: flex; align-items: center; gap: 10px; margin-top: 6px; font-size: .85rem; }
 .effect-card { display: grid; align-content: start; gap: 8px; text-align: left; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: #1f1f29; }
 .effect-card:not(:disabled):hover { border-color: #c4c4cd80; }
 .effect-card.selected { border-color: var(--yellow); box-shadow: inset 0 0 0 1px var(--yellow); }
 .effect-card:disabled { cursor: default; opacity: 1; }
-.effect-card:disabled:not(.selected) { opacity: .5; }
+.effect-card:disabled:not(.selected) { opacity: .6; }
 .effect-preview { position: relative; width: 100%; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 8px; background: #08080b; }
 .effect-preview-stage { position: absolute; top: 0; left: 0; transform-origin: top left; pointer-events: none; }
 .effect-preview-stage .field { width: 100%; height: 100%; border: 0; border-radius: 0; }
 .effect-description { color: var(--muted); font-size: .87rem; }
-.effect-reason { color: #ff8a8a; font-size: .8rem; }
 
 /* Question editor */
 .questions-editor { margin-top: 16px; }

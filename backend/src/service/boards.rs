@@ -1,9 +1,8 @@
 use super::App;
 use crate::{
     domain::{
-        board::{Board, BoardStatus, MAX_TITLE},
-        effect,
-        question::{Question, QuestionInput, QuestionSpec, QuestionType},
+        board::{Board, BoardStatus, MAX_TITLE, check_question_count},
+        question::{Question, QuestionInput, QuestionSpec, validate_effect_id},
         results::QuestionResults,
         text,
     },
@@ -15,20 +14,23 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Deserialize)]
 pub struct NewBoard {
     pub title: String,
-    pub effect_id: String,
     pub questions: Vec<QuestionInput>,
 }
 
-/// Fields that can change at any time, answers or not.
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Deserialize)]
 pub struct BoardPatch {
-    pub title: Option<String>,
-    pub effect_id: Option<String>,
+    pub title: String,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct QuestionsInput {
     pub questions: Vec<QuestionInput>,
+}
+
+/// Presentation of one question; can change at any time, answers or not.
+#[derive(Debug, Deserialize)]
+pub struct QuestionPatch {
+    pub effect_id: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -40,11 +42,8 @@ pub struct BoardDetail {
 }
 
 fn validate_questions(inputs: Vec<QuestionInput>) -> Result<Vec<QuestionSpec>> {
+    check_question_count(inputs.len())?;
     inputs.into_iter().map(QuestionInput::validate).collect()
-}
-
-fn types_of<'a>(types: impl IntoIterator<Item = &'a QuestionType>) -> Vec<QuestionType> {
-    types.into_iter().copied().collect()
 }
 
 async fn require_board(conn: &mut Conn, board_id: &str) -> Result<Board> {
@@ -66,15 +65,13 @@ async fn load_detail(conn: &mut Conn, board: Board) -> Result<BoardDetail> {
 impl App {
     pub async fn create_board(&self, event_id: &str, input: NewBoard) -> Result<BoardDetail> {
         let title = text::required(&input.title, MAX_TITLE, "invalid_title")?;
-        let effect = effect::find(&input.effect_id)?;
         let specs = validate_questions(input.questions)?;
-        effect.accepts(&types_of(specs.iter().map(|spec| &spec.question_type)))?;
 
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         events::get(&mut tx, event_id)
             .await?
             .ok_or(Error::NotFound("event_not_found"))?;
-        let board = boards::insert(&mut tx, event_id, &title, effect.id).await?;
+        let board = boards::insert(&mut tx, event_id, &title).await?;
         questions::insert_all(&mut tx, &board.id, &specs).await?;
         let detail = load_detail(&mut tx, board).await?;
         tx.commit().await?;
@@ -90,31 +87,32 @@ impl App {
         Ok(detail)
     }
 
-    /// Renames the board and/or rebinds it to another effect that supports its questions.
-    pub async fn update_board(&self, board_id: &str, patch: BoardPatch) -> Result<BoardDetail> {
-        let title = patch
-            .title
-            .as_deref()
-            .map(|title| text::required(title, MAX_TITLE, "invalid_title"))
-            .transpose()?;
-        let effect = patch.effect_id.as_deref().map(effect::find).transpose()?;
+    pub async fn rename_board(&self, board_id: &str, patch: BoardPatch) -> Result<BoardDetail> {
+        let title = text::required(&patch.title, MAX_TITLE, "invalid_title")?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        require_board(&mut tx, board_id).await?;
+        boards::rename(&mut tx, board_id, &title).await?;
+        let board = require_board(&mut tx, board_id).await?;
+        let detail = load_detail(&mut tx, board).await?;
+        tx.commit().await?;
+        self.board_changed(&detail.board);
+        Ok(detail)
+    }
 
+    /// Rebinds one question to another effect. Allowed with answers: it only changes how
+    /// results are presented, never what was asked.
+    pub async fn set_question_effect(
+        &self,
+        board_id: &str,
+        question_id: &str,
+        patch: QuestionPatch,
+    ) -> Result<BoardDetail> {
+        let effect_id = validate_effect_id(&patch.effect_id)?;
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let board = require_board(&mut tx, board_id).await?;
-        if let Some(effect) = effect {
-            let current = questions::list_for_board(&mut tx, board_id).await?;
-            effect.accepts(&types_of(
-                current.iter().map(|question| &question.question_type),
-            ))?;
+        if !questions::set_effect(&mut tx, board_id, question_id, &effect_id).await? {
+            return Err(Error::NotFound("question_not_found"));
         }
-        boards::update(
-            &mut tx,
-            board_id,
-            title.as_deref().unwrap_or(&board.title),
-            effect.map_or(board.effect_id.as_str(), |effect| effect.id),
-        )
-        .await?;
-        let board = require_board(&mut tx, board_id).await?;
         let detail = load_detail(&mut tx, board).await?;
         tx.commit().await?;
         self.board_changed(&detail.board);
@@ -132,8 +130,6 @@ impl App {
 
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let board = require_board(&mut tx, board_id).await?;
-        effect::find(&board.effect_id)?
-            .accepts(&types_of(specs.iter().map(|spec| &spec.question_type)))?;
         if answers::count_for_board(&mut tx, board_id).await? > 0 {
             return Err(Error::Conflict("board_has_answers"));
         }

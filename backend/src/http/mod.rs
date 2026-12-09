@@ -12,7 +12,7 @@ use crate::service::App;
 use axum::{
     Router,
     extract::DefaultBodyLimit,
-    routing::{get, post, put},
+    routing::{get, patch, post, put},
 };
 use tower_http::trace::TraceLayer;
 
@@ -27,7 +27,6 @@ pub fn router(state: State) -> Router {
         .route("/healthz", get(|| async { "ok" }))
         // Host
         .route("/api/host/login", post(session::login))
-        .route("/api/host/effects", get(host_events::effects))
         .route(
             "/api/host/events",
             get(host_events::list).post(host_events::create),
@@ -47,6 +46,10 @@ pub fn router(state: State) -> Router {
         .route(
             "/api/host/boards/{board}/questions",
             put(host_boards::replace_questions),
+        )
+        .route(
+            "/api/host/boards/{board}/questions/{question}",
+            patch(host_boards::update_question),
         )
         .route("/api/host/boards/{board}/open", post(host_boards::open))
         .route("/api/host/boards/{board}/close", post(host_boards::close))

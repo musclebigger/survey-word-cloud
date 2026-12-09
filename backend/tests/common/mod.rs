@@ -77,11 +77,11 @@ impl TestServer {
     }
 
     /// Creates a board and returns its detail.
-    pub async fn board(&self, event: &str, effect: &str, questions: Value) -> Value {
+    pub async fn board(&self, event: &str, questions: Value) -> Value {
         let (status, board) = self
             .post(
                 &format!("/api/host/events/{event}/boards"),
-                json!({ "title": "Board", "effect_id": effect, "questions": questions }),
+                json!({ "title": "Board", "questions": questions }),
             )
             .await;
         assert_eq!(status, StatusCode::CREATED, "{board}");

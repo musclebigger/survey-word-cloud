@@ -1,16 +1,16 @@
-import type { EffectRenderer } from './types';
+import type { EffectDefinition } from './types';
 import { barsEffect } from './bars';
 import { blocksEffect } from './blocks';
 
 /**
- * Renderers by effect id. To add an effect: add it to the backend catalog
- * (backend/src/domain/effect.rs), create `effects/<id>/index.ts` exporting an EffectRenderer,
- * and list it here.
+ * All effects the admin can bind to a question. To add one, create `effects/<id>/index.ts`
+ * exporting an EffectDefinition and list it here; nothing else changes.
  */
-const renderers: ReadonlyMap<string, EffectRenderer> = new Map(
-  [blocksEffect, barsEffect].map((renderer) => [renderer.id, renderer]),
-);
+export const effects: readonly EffectDefinition[] = [blocksEffect, barsEffect];
 
-export function getRenderer(effectId: string): EffectRenderer | undefined {
-  return renderers.get(effectId);
+const byId: ReadonlyMap<string, EffectDefinition> = new Map(effects.map((effect) => [effect.id, effect]));
+
+/** Undefined for ids stored by the backend that this frontend no longer provides. */
+export function getEffect(id: string): EffectDefinition | undefined {
+  return byId.get(id);
 }

@@ -1,9 +1,6 @@
 use super::{State, session::HostSession};
 use crate::{
-    domain::{
-        effect::{self, Effect},
-        event::{Event, EventSummary},
-    },
+    domain::event::{Event, EventSummary},
     error::Result,
     service::events::{EventDetail, NewEvent},
 };
@@ -12,10 +9,6 @@ use axum::{
     extract::{Path, State as AxumState},
     http::StatusCode,
 };
-
-pub async fn effects(_: HostSession) -> Json<&'static [Effect]> {
-    Json(effect::CATALOG)
-}
 
 pub async fn list(
     AxumState(state): AxumState<State>,

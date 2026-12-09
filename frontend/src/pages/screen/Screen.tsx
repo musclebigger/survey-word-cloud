@@ -51,7 +51,7 @@ export function Screen() {
           <Stage
             key={question.id}
             prompt={question.prompt}
-            effectId={board.effect_id}
+            effectId={question.effect_id}
             snapshot={results.find((result) => result.question_id === question.id) ?? EMPTY}
             resetKey={question.id}
             status={footer}

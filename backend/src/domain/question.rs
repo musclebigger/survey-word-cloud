@@ -7,6 +7,7 @@ pub const MAX_PROMPT: usize = 300;
 pub const MAX_OPTION: usize = 80;
 pub const MIN_OPTIONS: usize = 2;
 pub const MAX_OPTIONS: usize = 10;
+pub const MAX_EFFECT_ID: usize = 64;
 /// Options generated for `TrueFalse` questions.
 pub const TRUE_FALSE_OPTIONS: [&str; 2] = ["True", "False"];
 
@@ -64,6 +65,8 @@ pub struct Question {
     #[serde(rename = "type")]
     pub question_type: QuestionType,
     pub options: Vec<QuestionOption>,
+    /// How the question's results are presented. Independent of the question type.
+    pub effect_id: String,
 }
 
 /// A question as submitted by the host, before validation.
@@ -74,6 +77,7 @@ pub struct QuestionInput {
     pub question_type: QuestionType,
     #[serde(default)]
     pub options: Vec<String>,
+    pub effect_id: String,
 }
 
 /// A validated question, ready to be stored. Option labels are final (including the
@@ -83,11 +87,28 @@ pub struct QuestionSpec {
     pub prompt: String,
     pub question_type: QuestionType,
     pub options: Vec<String>,
+    pub effect_id: String,
+}
+
+/// Effects are presentations provided by the frontend; the backend stores the id as an opaque
+/// reference and only checks that it is a well-formed slug.
+pub fn validate_effect_id(value: &str) -> Result<String> {
+    let valid = !value.is_empty()
+        && value.len() <= MAX_EFFECT_ID
+        && value.bytes().all(|byte| {
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-' || byte == b'_'
+        });
+    if valid {
+        Ok(value.to_owned())
+    } else {
+        Err(Error::Invalid("invalid_effect"))
+    }
 }
 
 impl QuestionInput {
     pub fn validate(self) -> Result<QuestionSpec> {
         let prompt = text::required(&self.prompt, MAX_PROMPT, "invalid_prompt")?;
+        let effect_id = validate_effect_id(&self.effect_id)?;
         let options = match self.question_type {
             QuestionType::OpenText | QuestionType::TrueFalse if !self.options.is_empty() => {
                 return Err(Error::Invalid("options_not_allowed"));
@@ -102,6 +123,7 @@ impl QuestionInput {
             prompt,
             question_type: self.question_type,
             options,
+            effect_id,
         })
     }
 }
@@ -132,6 +154,7 @@ mod tests {
             prompt: " Why? ".into(),
             question_type,
             options: options.iter().map(|option| option.to_string()).collect(),
+            effect_id: "blocks".into(),
         }
     }
 
@@ -193,5 +216,20 @@ mod tests {
         let mut blank = input(QuestionType::OpenText, &[]);
         blank.prompt = "  ".into();
         assert_eq!(blank.validate(), Err(Error::Invalid("invalid_prompt")));
+    }
+
+    #[test]
+    fn effect_id_is_an_opaque_slug() {
+        assert_eq!(validate_effect_id("bars").unwrap(), "bars");
+        assert!(validate_effect_id("word-cloud_2").is_ok());
+        for bad in ["", "Bars", "a b", "x/y", &"a".repeat(65)] {
+            assert_eq!(
+                validate_effect_id(bad),
+                Err(Error::Invalid("invalid_effect"))
+            );
+        }
+        let mut input = input(QuestionType::SingleChoice, &["A", "B"]);
+        input.effect_id = "Not Valid".into();
+        assert_eq!(input.validate(), Err(Error::Invalid("invalid_effect")));
     }
 }

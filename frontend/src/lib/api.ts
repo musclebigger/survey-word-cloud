@@ -1,5 +1,5 @@
 import type {
-  AnswerInput, BoardDetail, Effect, Event, EventDetail, EventSummary, GuestBoard, QuestionInput, QuestionResults,
+  AnswerInput, BoardDetail, Event, EventDetail, EventSummary, GuestBoard, QuestionInput, QuestionResults,
 } from './types';
 
 const MESSAGES: Record<string, string> = {
@@ -14,10 +14,9 @@ const MESSAGES: Record<string, string> = {
   already_submitted: 'You already answered this question.',
   board_has_answers: 'Questions are locked because the board has answers. Clear the answers first.',
   join_required: 'Open the invite link again to join.',
-  unknown_effect: 'That effect is not available.',
+  invalid_effect: 'Choose an effect for every question.',
   questions_required: 'Add at least one question.',
-  too_many_questions: 'This effect cannot show that many questions.',
-  question_type_not_supported: 'This effect does not support one of the question types.',
+  too_many_questions: 'A board can have at most 4 questions.',
   invalid_title: 'The title needs 1–120 characters.',
   invalid_name: 'The name needs 1–120 characters.',
   invalid_prompt: 'Each question needs 1–300 characters.',
@@ -58,7 +57,6 @@ const board = (id: string) => '/api/host/boards/' + enc(id);
 
 export const hostApi = {
   login: (password: string) => request<void>('POST', '/api/host/login', { password }),
-  effects: () => request<Effect[]>('GET', '/api/host/effects'),
 
   events: () => request<EventSummary[]>('GET', '/api/host/events'),
   createEvent: (name: string) => request<Event>('POST', '/api/host/events', { name }),
@@ -66,10 +64,12 @@ export const hostApi = {
   deleteEvent: (id: string) => request<void>('DELETE', '/api/host/events/' + enc(id)),
   eventUpdatesUrl: (id: string) => '/api/host/events/' + enc(id) + '/updates',
 
-  createBoard: (eventId: string, input: { title: string; effect_id: string; questions: QuestionInput[] }) =>
+  createBoard: (eventId: string, input: { title: string; questions: QuestionInput[] }) =>
     request<BoardDetail>('POST', '/api/host/events/' + enc(eventId) + '/boards', input),
   board: (id: string) => request<BoardDetail>('GET', board(id)),
-  updateBoard: (id: string, patch: { title?: string; effect_id?: string }) => request<BoardDetail>('PATCH', board(id), patch),
+  renameBoard: (id: string, title: string) => request<BoardDetail>('PATCH', board(id), { title }),
+  setQuestionEffect: (id: string, questionId: string, effectId: string) =>
+    request<BoardDetail>('PATCH', board(id) + '/questions/' + enc(questionId), { effect_id: effectId }),
   replaceQuestions: (id: string, questions: QuestionInput[]) => request<BoardDetail>('PUT', board(id) + '/questions', { questions }),
   openBoard: (id: string) => request<BoardDetail>('POST', board(id) + '/open'),
   closeBoard: (id: string) => request<BoardDetail>('POST', board(id) + '/close'),

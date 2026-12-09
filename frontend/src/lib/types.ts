@@ -3,14 +3,6 @@
 export type QuestionType = 'open_text' | 'single_choice' | 'multiple_choice' | 'true_false';
 export type BoardStatus = 'draft' | 'open' | 'closed';
 
-export interface Effect {
-  id: string;
-  name: string;
-  description: string;
-  supported_types: QuestionType[];
-  max_questions: number;
-}
-
 export interface Event {
   id: string;
   name: string;
@@ -25,7 +17,6 @@ export interface Board {
   id: string;
   event_id: string;
   title: string;
-  effect_id: string;
   status: BoardStatus;
   created_at: number;
 }
@@ -50,6 +41,8 @@ export interface Question {
   prompt: string;
   type: QuestionType;
   options: QuestionOption[];
+  /** Presentation on the screen; any effect works with any question type. */
+  effect_id: string;
 }
 
 export interface BoardDetail extends Board {
@@ -62,6 +55,7 @@ export interface QuestionInput {
   prompt: string;
   type: QuestionType;
   options: string[];
+  effect_id: string;
 }
 
 export interface ResultItem {

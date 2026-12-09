@@ -2,17 +2,19 @@ mod common;
 
 use common::{TestServer, answer, client, guest, id, send};
 use reqwest::StatusCode;
-use serde_json::json;
+use serde_json::{Value, json};
+
+fn open_text(prompt: &str, effect: &str) -> Value {
+    json!({ "prompt": prompt, "type": "open_text", "effect_id": effect })
+}
 
 #[tokio::test]
 async fn host_api_requires_login() {
     let server = TestServer::start().await;
     let anonymous = client();
-    for path in ["/api/host/events", "/api/host/effects"] {
-        let (status, body) = send(anonymous.get(server.url(path))).await;
-        assert_eq!(status, StatusCode::UNAUTHORIZED);
-        assert_eq!(body["error"], "host_login_required");
-    }
+    let (status, body) = send(anonymous.get(server.url("/api/host/events"))).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(body["error"], "host_login_required");
     let (status, body) = send(
         anonymous
             .post(server.url("/api/host/login"))
@@ -21,31 +23,6 @@ async fn host_api_requires_login() {
     .await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert_eq!(body["error"], "invalid_credentials");
-}
-
-#[tokio::test]
-async fn effect_catalog_lists_supported_types() {
-    let server = TestServer::start().await;
-    let (status, effects) = server.get("/api/host/effects").await;
-    assert_eq!(status, StatusCode::OK);
-    let blocks = effects
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|effect| effect["id"] == "blocks")
-        .unwrap();
-    assert_eq!(blocks["supported_types"], json!(["open_text"]));
-    assert_eq!(blocks["max_questions"], 2);
-    let bars = effects
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|effect| effect["id"] == "bars")
-        .unwrap();
-    assert_eq!(
-        bars["supported_types"],
-        json!(["single_choice", "multiple_choice", "true_false"])
-    );
 }
 
 #[tokio::test]
@@ -61,11 +38,7 @@ async fn events_list_and_detail() {
 
     let event = server.event().await;
     server
-        .board(
-            &event,
-            "blocks",
-            json!([{ "prompt": "Why?", "type": "open_text" }]),
-        )
+        .board(&event, json!([open_text("Why?", "blocks")]))
         .await;
     let (_, events) = server.get("/api/host/events").await;
     assert_eq!(events[0]["id"], event.as_str());
@@ -74,7 +47,6 @@ async fn events_list_and_detail() {
     let (status, detail) = server.get(&format!("/api/host/events/{event}")).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(detail["name"], "Workshop");
-    assert_eq!(detail["boards"][0]["effect_id"], "blocks");
     assert_eq!(detail["boards"][0]["status"], "draft");
     assert_eq!(detail["boards"][0]["question_count"], 1);
     assert_eq!(detail["boards"][0]["answer_count"], 0);
@@ -86,34 +58,54 @@ async fn events_list_and_detail() {
 }
 
 #[tokio::test]
-async fn board_binding_is_validated_against_the_effect() {
+async fn any_question_type_can_use_any_effect() {
+    let server = TestServer::start().await;
+    let event = server.event().await;
+    let board = server
+        .board(
+            &event,
+            json!([
+                { "prompt": "Pick one", "type": "single_choice", "options": ["A", "B"], "effect_id": "blocks" },
+                { "prompt": "Agree?", "type": "true_false", "effect_id": "blocks" },
+                open_text("Why?", "bars"),
+                { "prompt": "Pick many", "type": "multiple_choice", "options": ["X", "Y"], "effect_id": "a-future-effect" }
+            ]),
+        )
+        .await;
+    let effects: Vec<_> = board["questions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|question| question["effect_id"].as_str().unwrap())
+        .collect();
+    assert_eq!(effects, ["blocks", "blocks", "bars", "a-future-effect"]);
+}
+
+#[tokio::test]
+async fn board_input_is_validated() {
     let server = TestServer::start().await;
     let event = server.event().await;
     let path = format!("/api/host/events/{event}/boards");
-    let open_text = json!({ "prompt": "Why?", "type": "open_text" });
+    let question = open_text("Why?", "blocks");
     let cases = [
         (
-            json!({ "title": "B", "effect_id": "nope", "questions": [open_text] }),
-            "unknown_effect",
+            json!({ "title": "B", "questions": [open_text("Why?", "Not An Id")] }),
+            "invalid_effect",
         ),
         (
-            json!({ "title": "B", "effect_id": "blocks", "questions": [] }),
+            json!({ "title": "B", "questions": [] }),
             "questions_required",
         ),
         (
-            json!({ "title": "B", "effect_id": "blocks", "questions": [open_text, open_text, open_text] }),
+            json!({ "title": "B", "questions": vec![question.clone(); 5] }),
             "too_many_questions",
         ),
         (
-            json!({ "title": "B", "effect_id": "blocks", "questions": [{ "prompt": "Pick", "type": "true_false" }] }),
-            "question_type_not_supported",
-        ),
-        (
-            json!({ "title": "B", "effect_id": "bars", "questions": [{ "prompt": "Pick", "type": "single_choice", "options": ["Only"] }] }),
+            json!({ "title": "B", "questions": [{ "prompt": "Pick", "type": "single_choice", "options": ["Only"], "effect_id": "bars" }] }),
             "invalid_option_count",
         ),
         (
-            json!({ "title": " ", "effect_id": "blocks", "questions": [open_text] }),
+            json!({ "title": " ", "questions": [question] }),
             "invalid_title",
         ),
     ];
@@ -125,22 +117,18 @@ async fn board_binding_is_validated_against_the_effect() {
     let (status, _) = server
         .post(
             "/api/host/events/00000000-0000-0000-0000-000000000000/boards",
-            json!({ "title": "B", "effect_id": "blocks", "questions": [open_text] }),
+            json!({ "title": "B", "questions": [open_text("Why?", "blocks")] }),
         )
         .await;
     assert_eq!(status, StatusCode::NOT_FOUND);
 }
 
 #[tokio::test]
-async fn questions_are_locked_once_answered() {
+async fn questions_are_locked_once_answered_but_effects_are_not() {
     let server = TestServer::start().await;
     let event = server.event().await;
     let board = server
-        .board(
-            &event,
-            "blocks",
-            json!([{ "prompt": "Why?", "type": "open_text" }]),
-        )
+        .board(&event, json!([open_text("Why?", "blocks")]))
         .await;
     let board_id = id(&board);
     let question = id(&board["questions"][0]);
@@ -154,7 +142,19 @@ async fn questions_are_locked_once_answered() {
     )
     .await;
 
-    let replacement = json!({ "questions": [{ "prompt": "What now?", "type": "open_text" }] });
+    // Presentation can change while answers exist.
+    let (status, updated) = server
+        .patch(
+            &format!("/api/host/boards/{board_id}/questions/{question}"),
+            json!({ "effect_id": "bars" }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(updated["questions"][0]["effect_id"], "bars");
+    assert_eq!(updated["answer_count"], 1);
+
+    // Content cannot.
+    let replacement = json!({ "questions": [open_text("What now?", "blocks")] });
     let (status, body) = server
         .put(
             &format!("/api/host/boards/{board_id}/questions"),
@@ -187,49 +187,65 @@ async fn questions_are_locked_once_answered() {
     assert_eq!(updated["questions"][0]["prompt"], "What now?");
     assert_eq!(updated["answer_count"], 0);
     assert_eq!(updated["status"], "open");
+}
 
-    // Replacing with a type the effect does not support is refused.
+#[tokio::test]
+async fn question_effect_updates_are_validated() {
+    let server = TestServer::start().await;
+    let event = server.event().await;
+    let board = server
+        .board(&event, json!([open_text("Why?", "blocks")]))
+        .await;
+    let board_id = id(&board);
+    let question = id(&board["questions"][0]);
+
     let (status, body) = server
-        .put(
-            &format!("/api/host/boards/{board_id}/questions"),
-            json!({ "questions": [{ "prompt": "?", "type": "true_false" }] }),
+        .patch(
+            &format!("/api/host/boards/{board_id}/questions/{question}"),
+            json!({ "effect_id": "Bad Id" }),
         )
         .await;
     assert_eq!(
         (status, body["error"].as_str()),
-        (
-            StatusCode::UNPROCESSABLE_ENTITY,
-            Some("question_type_not_supported")
+        (StatusCode::UNPROCESSABLE_ENTITY, Some("invalid_effect"))
+    );
+
+    // A question of another board cannot be reached through this board.
+    let other = server
+        .board(&event, json!([open_text("Other?", "blocks")]))
+        .await;
+    let (status, body) = server
+        .patch(
+            &format!(
+                "/api/host/boards/{board_id}/questions/{}",
+                id(&other["questions"][0])
+            ),
+            json!({ "effect_id": "bars" }),
         )
+        .await;
+    assert_eq!(
+        (status, body["error"].as_str()),
+        (StatusCode::NOT_FOUND, Some("question_not_found"))
     );
 }
 
 #[tokio::test]
-async fn effect_can_only_be_rebound_when_it_supports_the_questions() {
+async fn boards_can_be_renamed() {
     let server = TestServer::start().await;
     let event = server.event().await;
     let board = id(&server
-        .board(
-            &event,
-            "blocks",
-            json!([{ "prompt": "Why?", "type": "open_text" }]),
-        )
+        .board(&event, json!([open_text("Why?", "blocks")]))
         .await);
     let path = format!("/api/host/boards/{board}");
-
-    let (status, body) = server.patch(&path, json!({ "effect_id": "bars" })).await;
-    assert_eq!(
-        (status, body["error"].as_str()),
-        (
-            StatusCode::UNPROCESSABLE_ENTITY,
-            Some("question_type_not_supported")
-        )
-    );
 
     let (status, updated) = server.patch(&path, json!({ "title": "Renamed" })).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(updated["title"], "Renamed");
-    assert_eq!(updated["effect_id"], "blocks");
+    let (status, body) = server.patch(&path, json!({ "title": "  " })).await;
+    assert_eq!(
+        (status, body["error"].as_str()),
+        (StatusCode::UNPROCESSABLE_ENTITY, Some("invalid_title"))
+    );
 }
 
 #[tokio::test]
@@ -237,11 +253,7 @@ async fn status_lifecycle_and_delete() {
     let server = TestServer::start().await;
     let event = server.event().await;
     let board = id(&server
-        .board(
-            &event,
-            "blocks",
-            json!([{ "prompt": "Why?", "type": "open_text" }]),
-        )
+        .board(&event, json!([open_text("Why?", "blocks")]))
         .await);
     let (_, closed) = server
         .post(&format!("/api/host/boards/{board}/close"), json!({}))
@@ -268,11 +280,7 @@ async fn board_and_event_streams_announce_changes() {
     let server = TestServer::start().await;
     let event = server.event().await;
     let board = id(&server
-        .board(
-            &event,
-            "blocks",
-            json!([{ "prompt": "Why?", "type": "open_text" }]),
-        )
+        .board(&event, json!([open_text("Why?", "blocks")]))
         .await);
     for path in [
         format!("/api/host/boards/{board}/updates"),
@@ -303,11 +311,7 @@ async fn deleting_an_event_removes_its_boards_and_answers() {
     let server = TestServer::start().await;
     let event = server.event().await;
     let board = server
-        .board(
-            &event,
-            "blocks",
-            json!([{ "prompt": "Why?", "type": "open_text" }]),
-        )
+        .board(&event, json!([open_text("Why?", "blocks")]))
         .await;
     let board_id = id(&board);
     server.open(&board_id).await;

@@ -39,6 +39,13 @@ async fn legacy_database() -> SqlitePool {
     pool
 }
 
+async fn apply_0004(pool: &SqlitePool) {
+    sqlx::raw_sql(include_str!("../migrations/0004_question_effects.sql"))
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
 #[tokio::test]
 async fn question_sets_become_boards() {
     let pool = legacy_database().await;
@@ -120,4 +127,42 @@ async fn legacy_tables_are_dropped() {
             "{legacy} still exists"
         );
     }
+}
+
+#[tokio::test]
+async fn board_effects_move_to_their_questions() {
+    let pool = legacy_database().await;
+    sqlx::query("UPDATE boards SET effect_id = 'bars' WHERE id = 's2'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    apply_0004(&pool).await;
+
+    let effects: Vec<(String, String)> =
+        sqlx::query_as("SELECT id, effect_id FROM board_questions ORDER BY id")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    let effects: Vec<_> = effects
+        .iter()
+        .map(|(id, effect)| (id.as_str(), effect.as_str()))
+        .collect();
+    assert_eq!(
+        effects,
+        [
+            ("q0", "blocks"),
+            ("q1", "blocks"),
+            ("q2", "blocks"),
+            ("q3", "bars"),
+            ("q4", "bars"),
+        ]
+    );
+    let board_columns: Vec<String> = sqlx::query("SELECT name FROM pragma_table_info('boards')")
+        .fetch_all(&pool)
+        .await
+        .unwrap()
+        .iter()
+        .map(|row| row.get(0))
+        .collect();
+    assert!(!board_columns.iter().any(|column| column == "effect_id"));
 }

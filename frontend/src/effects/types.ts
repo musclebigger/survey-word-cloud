@@ -1,9 +1,11 @@
 /**
- * Field effects render one question's live results inside a stage.
+ * Effects present one question's live results. They are self-contained presentation plugins:
+ * each lives in `effects/<id>/` with its name, description and renderer, and is listed in
+ * `registry.ts`. The backend only stores which effect id a question uses.
  *
- * What an effect is called, which question types it supports and how many questions it can show
- * is defined by the backend catalog (GET /api/host/effects). The frontend only provides the
- * renderer for each effect id, registered in `registry.ts`.
+ * Effects are independent of the question type: every type produces the same snapshot shape,
+ * so any effect can be bound to any question. An effect must cope with any number of items
+ * (two for true/false, dozens for open text) and with zero-count items (choice questions).
  *
  * Renderers are framework-free on purpose (DOM, Canvas, WebGL…): React owns the page and the
  * stage shell; the renderer owns everything inside its container.
@@ -13,7 +15,7 @@ export interface EffectItem {
   key: string;
   label: string;
   count: number;
-  /** count / submission_count */
+  /** count / submission_count (multiple choice shares can sum to more than 1) */
   share: number;
 }
 
@@ -30,9 +32,11 @@ export interface FieldEffect {
   destroy(): void;
 }
 
-export interface EffectRenderer {
-  /** Must match an effect id in the backend catalog. */
+export interface EffectDefinition {
+  /** Stored per question; lowercase letters, digits, '-' and '_' (validated by the backend). */
   id: string;
+  name: string;
+  description: string;
   /** Create the effect inside `container` (absolutely positioned, fills the field). */
   mount(container: HTMLElement): FieldEffect;
 }

@@ -21,10 +21,8 @@ async fn open_text_answers_are_grouped_case_insensitively() {
     let server = TestServer::start().await;
     let event = server.event().await;
     let board = server
-        .board(
-            &event,
-            "blocks",
-            json!([{ "prompt": "Why?", "type": "open_text" }, { "prompt": "How?", "type": "open_text" }]),
+        .board(&event,
+            json!([{ "prompt": "Why?", "type": "open_text", "effect_id": "blocks" }, { "prompt": "How?", "type": "open_text", "effect_id": "blocks" }]),
         )
         .await;
     let board_id = id(&board);
@@ -113,12 +111,10 @@ async fn choice_answers_count_every_option() {
     let server = TestServer::start().await;
     let event = server.event().await;
     let board = server
-        .board(
-            &event,
-            "bars",
+        .board(&event,
             json!([
-                { "prompt": "One?", "type": "single_choice", "options": ["A", "B", "C"] },
-                { "prompt": "Many?", "type": "multiple_choice", "options": ["X", "Y", "Z"] }
+                { "prompt": "One?", "type": "single_choice", "options": ["A", "B", "C"], "effect_id": "bars" },
+                { "prompt": "Many?", "type": "multiple_choice", "options": ["X", "Y", "Z"], "effect_id": "bars" }
             ]),
         )
         .await;
@@ -219,8 +215,7 @@ async fn true_false_gets_generated_options() {
     let board = server
         .board(
             &event,
-            "bars",
-            json!([{ "prompt": "Agree?", "type": "true_false" }]),
+            json!([{ "prompt": "Agree?", "type": "true_false", "effect_id": "bars" }]),
         )
         .await;
     let question = &board["questions"][0];
@@ -240,8 +235,7 @@ async fn participants_must_join_and_target_existing_boards() {
     let board = server
         .board(
             &event,
-            "blocks",
-            json!([{ "prompt": "Why?", "type": "open_text" }]),
+            json!([{ "prompt": "Why?", "type": "open_text", "effect_id": "blocks" }]),
         )
         .await;
     let board_id = id(&board);
@@ -285,8 +279,7 @@ async fn participants_must_join_and_target_existing_boards() {
     let other = server
         .board(
             &event,
-            "blocks",
-            json!([{ "prompt": "Other?", "type": "open_text" }]),
+            json!([{ "prompt": "Other?", "type": "open_text", "effect_id": "blocks" }]),
         )
         .await;
     let (status, _) = answer(
@@ -306,8 +299,7 @@ async fn closing_stops_new_answers_but_keeps_results() {
     let board = server
         .board(
             &event,
-            "blocks",
-            json!([{ "prompt": "Why?", "type": "open_text" }]),
+            json!([{ "prompt": "Why?", "type": "open_text", "effect_id": "blocks" }]),
         )
         .await;
     let (board_id, question) = (id(&board), id(&board["questions"][0]));
@@ -358,8 +350,7 @@ async fn two_hundred_guests_answer_concurrently() {
     let board = server
         .board(
             &event,
-            "blocks",
-            json!([{ "prompt": "Why?", "type": "open_text" }]),
+            json!([{ "prompt": "Why?", "type": "open_text", "effect_id": "blocks" }]),
         )
         .await;
     let (board_id, question) = (id(&board), id(&board["questions"][0]));

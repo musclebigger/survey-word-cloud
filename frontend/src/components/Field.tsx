@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { getRenderer } from '../effects/registry';
+import { getEffect } from '../effects/registry';
 import type { EffectSnapshot, FieldEffect } from '../effects/types';
 import './field.css';
 
@@ -16,7 +16,7 @@ export function Field({ effectId, snapshot, resetKey }: FieldProps) {
   const instance = useRef<FieldEffect | null>(null);
   const latest = useRef(snapshot);
   latest.current = snapshot;
-  const renderer = getRenderer(effectId);
+  const renderer = getEffect(effectId);
 
   useEffect(() => {
     const element = container.current;

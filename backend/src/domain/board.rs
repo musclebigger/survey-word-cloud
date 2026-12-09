@@ -1,6 +1,17 @@
+use crate::error::{Error, Result};
 use serde::Serialize;
 
 pub const MAX_TITLE: usize = 120;
+/// Questions on one board, i.e. stages side by side on its projector screen.
+pub const MAX_QUESTIONS: usize = 4;
+
+pub fn check_question_count(count: usize) -> Result<()> {
+    match count {
+        0 => Err(Error::Invalid("questions_required")),
+        count if count > MAX_QUESTIONS => Err(Error::Invalid("too_many_questions")),
+        _ => Ok(()),
+    }
+}
 
 /// Lifecycle of a board. Participants can only answer while it is `Open`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -30,13 +41,12 @@ impl BoardStatus {
     }
 }
 
-/// An effect bound to an ordered list of questions, with its own QR and projector screen.
+/// An ordered list of questions with its own QR code and projector screen.
 #[derive(Debug, Clone, Serialize)]
 pub struct Board {
     pub id: String,
     pub event_id: String,
     pub title: String,
-    pub effect_id: String,
     pub status: BoardStatus,
     pub created_at: i64,
 }
@@ -59,5 +69,19 @@ mod tests {
             assert_eq!(BoardStatus::parse(status.as_str()), Some(status));
         }
         assert_eq!(BoardStatus::parse("archived"), None);
+    }
+
+    #[test]
+    fn question_count_is_bounded() {
+        assert_eq!(
+            check_question_count(0),
+            Err(Error::Invalid("questions_required"))
+        );
+        assert!(check_question_count(1).is_ok());
+        assert!(check_question_count(MAX_QUESTIONS).is_ok());
+        assert_eq!(
+            check_question_count(MAX_QUESTIONS + 1),
+            Err(Error::Invalid("too_many_questions"))
+        );
     }
 }

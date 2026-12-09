@@ -2,7 +2,6 @@
 
 pub mod answer;
 pub mod board;
-pub mod effect;
 pub mod event;
 pub mod question;
 pub mod results;

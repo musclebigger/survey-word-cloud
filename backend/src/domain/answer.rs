@@ -92,6 +92,7 @@ mod tests {
                     label: id.to_uppercase(),
                 })
                 .to_vec(),
+            effect_id: "blocks".into(),
         }
     }
 

@@ -1,15 +1,15 @@
-import type { Effect, QuestionInput, QuestionType } from '../../../lib/types';
+import type { QuestionInput, QuestionType } from '../../../lib/types';
+import { EffectPicker } from './EffectPicker';
 import { QUESTION_TYPE_LABELS } from './labels';
-import { blankQuestion, hasEditableOptions, MAX_OPTIONS, MIN_OPTIONS, withType } from './questions';
+import { blankQuestion, hasEditableOptions, MAX_OPTIONS, MAX_QUESTIONS, MIN_OPTIONS, QUESTION_TYPES, withType } from './questions';
 
 interface Props {
-  effect: Effect;
   value: QuestionInput[];
   onChange: (questions: QuestionInput[]) => void;
 }
 
-/** Edits a board's questions within what the bound effect allows (types and count). */
-export function QuestionsEditor({ effect, value, onChange }: Props) {
+/** Edits a board's questions. Each question has content (type, prompt, options) and an effect. */
+export function QuestionsEditor({ value, onChange }: Props) {
   const update = (index: number, question: QuestionInput) => onChange(value.map((old, i) => (i === index ? question : old)));
   const remove = (index: number) => onChange(value.filter((_, i) => i !== index));
 
@@ -22,10 +22,9 @@ export function QuestionsEditor({ effect, value, onChange }: Props) {
             <select
               aria-label={`Question ${index + 1} type`}
               value={question.type}
-              disabled={effect.supported_types.length === 1}
               onChange={(event) => update(index, withType(question, event.target.value as QuestionType))}
             >
-              {effect.supported_types.map((type) => <option key={type} value={type}>{QUESTION_TYPE_LABELS[type]}</option>)}
+              {QUESTION_TYPES.map((type) => <option key={type} value={type}>{QUESTION_TYPE_LABELS[type]}</option>)}
             </select>
             <button type="button" className="quiet" onClick={() => remove(index)} disabled={value.length === 1} aria-label={`Remove question ${index + 1}`}>Remove</button>
           </div>
@@ -41,17 +40,18 @@ export function QuestionsEditor({ effect, value, onChange }: Props) {
           {hasEditableOptions(question.type) && (
             <OptionsEditor options={question.options} onChange={(options) => update(index, { ...question, options })} />
           )}
+          <p className="field-label">Effect on the screen</p>
+          <EffectPicker
+            value={question.effect_id}
+            sample={question}
+            onChange={(effect_id) => update(index, { ...question, effect_id })}
+          />
         </fieldset>
       ))}
-      <button
-        type="button"
-        className="outline"
-        disabled={value.length >= effect.max_questions}
-        onClick={() => onChange([...value, blankQuestion(effect)])}
-      >
+      <button type="button" className="outline" disabled={value.length >= MAX_QUESTIONS} onClick={() => onChange([...value, blankQuestion()])}>
         Add question
       </button>
-      <span className="hint inline"> {value.length}/{effect.max_questions} for {effect.name}</span>
+      <span className="hint inline"> {value.length}/{MAX_QUESTIONS}</span>
     </div>
   );
 }

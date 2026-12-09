@@ -1,4 +1,4 @@
-import type { EffectRenderer, EffectSnapshot, FieldEffect } from '../types';
+import type { EffectDefinition, EffectSnapshot, FieldEffect } from '../types';
 import './bars.css';
 
 interface Row {
@@ -72,4 +72,9 @@ function mount(container: HTMLElement): FieldEffect {
   };
 }
 
-export const barsEffect: EffectRenderer = { id: 'bars', mount };
+export const barsEffect: EffectDefinition = {
+  id: 'bars',
+  name: 'Ranked bars',
+  description: 'One horizontal bar per answer with live counts and shares, re-ranked as votes arrive.',
+  mount,
+};
