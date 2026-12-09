@@ -32,7 +32,10 @@ pub fn router(state: State) -> Router {
             "/api/host/events",
             get(host_events::list).post(host_events::create),
         )
-        .route("/api/host/events/{event}", get(host_events::detail))
+        .route(
+            "/api/host/events/{event}",
+            get(host_events::detail).delete(host_events::delete),
+        )
         .route("/api/host/events/{event}/boards", post(host_boards::create))
         .route("/api/host/events/{event}/updates", get(sse::event_updates))
         .route(

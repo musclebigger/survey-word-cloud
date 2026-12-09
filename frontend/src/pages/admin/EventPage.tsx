@@ -4,14 +4,15 @@ import type { BoardSummary } from '../../lib/types';
 import { absolute, urls } from '../../lib/urls';
 import { QrCode } from './components/QrCode';
 import { StatusBadge } from './components/StatusBadge';
-import { Link } from './router';
-import { useHostLive, useSession } from './session';
+import { Link, navigate } from './router';
+import { useAction, useHostLive, useSession } from './session';
 
 /** All boards of one event, each with its own effect, QR and screen. */
 export function EventPage({ eventId }: { eventId: string }) {
   const load = useCallback(() => hostApi.event(eventId), [eventId]);
   const live = useHostLive(load, hostApi.eventUpdatesUrl(eventId));
   const event = live.data;
+  const action = useAction();
 
   useEffect(() => { if (event) document.title = event.name + ' · Word Rise'; }, [event]);
 
@@ -25,8 +26,19 @@ export function EventPage({ eventId }: { eventId: string }) {
           <h1>{event.name}</h1>
           <p className="muted">{event.boards.length} {event.boards.length === 1 ? 'board' : 'boards'} · each board has its own effect, QR code and screen</p>
         </div>
-        <Link to={urls.newBoard(eventId)} className="button primary">New board</Link>
+        <div className="button-row">
+          <Link to={urls.newBoard(eventId)} className="button primary">New board</Link>
+          <button className="danger" disabled={action.busy} onClick={() => {
+            const answers = event.boards.reduce((sum, board) => sum + board.answer_count, 0);
+            if (!confirm(`Delete “${event.name}” with its ${event.boards.length} boards and ${answers} answers? This cannot be undone.`)) return;
+            action.run(async () => {
+              await hostApi.deleteEvent(eventId);
+              navigate(urls.events());
+            });
+          }}>Delete event</button>
+        </div>
       </div>
+      {action.note && <p className="error" role="alert">{action.note}</p>}
       {event.boards.length === 0 ? (
         <div className="empty-state">
           <p>No boards yet.</p>

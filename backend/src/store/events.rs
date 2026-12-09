@@ -52,3 +52,12 @@ pub async fn list(conn: &mut Conn) -> Result<Vec<EventSummary>> {
         })
         .collect())
 }
+
+/// Deletes the event; its boards, questions, options and answers go with it (ON DELETE CASCADE).
+pub async fn delete(conn: &mut Conn, id: &str) -> Result<()> {
+    sqlx::query("DELETE FROM events WHERE id = ?")
+        .bind(id)
+        .execute(conn)
+        .await?;
+    Ok(())
+}

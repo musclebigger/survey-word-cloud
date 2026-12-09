@@ -63,6 +63,7 @@ export const hostApi = {
   events: () => request<EventSummary[]>('GET', '/api/host/events'),
   createEvent: (name: string) => request<Event>('POST', '/api/host/events', { name }),
   event: (id: string) => request<EventDetail>('GET', '/api/host/events/' + enc(id)),
+  deleteEvent: (id: string) => request<void>('DELETE', '/api/host/events/' + enc(id)),
   eventUpdatesUrl: (id: string) => '/api/host/events/' + enc(id) + '/updates',
 
   createBoard: (eventId: string, input: { title: string; effect_id: string; questions: QuestionInput[] }) =>

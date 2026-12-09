@@ -42,3 +42,12 @@ pub async fn detail(
 ) -> Result<Json<EventDetail>> {
     Ok(Json(state.app.event_detail(&event).await?))
 }
+
+pub async fn delete(
+    AxumState(state): AxumState<State>,
+    _: HostSession,
+    Path(event): Path<String>,
+) -> Result<StatusCode> {
+    state.app.delete_event(&event).await?;
+    Ok(StatusCode::NO_CONTENT)
+}

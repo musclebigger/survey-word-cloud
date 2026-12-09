@@ -297,3 +297,41 @@ async fn board_and_event_streams_announce_changes() {
         .await;
     assert_eq!(status, StatusCode::NOT_FOUND);
 }
+
+#[tokio::test]
+async fn deleting_an_event_removes_its_boards_and_answers() {
+    let server = TestServer::start().await;
+    let event = server.event().await;
+    let board = server
+        .board(
+            &event,
+            "blocks",
+            json!([{ "prompt": "Why?", "type": "open_text" }]),
+        )
+        .await;
+    let board_id = id(&board);
+    server.open(&board_id).await;
+    let participant = guest(&server.base, &board_id).await;
+    let (status, _) = answer(
+        &participant,
+        &server.base,
+        &board_id,
+        json!({ "question_id": id(&board["questions"][0]), "text": "Speed" }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+
+    let (status, _) = server.delete(&format!("/api/host/events/{event}")).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (status, _) = server.get(&format!("/api/host/events/{event}")).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, _) = server.get(&format!("/api/host/boards/{board_id}")).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, _) = send(participant.get(server.url(&format!("/api/boards/{board_id}")))).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (_, events) = server.get("/api/host/events").await;
+    assert_eq!(events, json!([]));
+
+    let (status, _) = server.delete(&format!("/api/host/events/{event}")).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}

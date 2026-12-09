@@ -1,4 +1,4 @@
-use super::App;
+use super::{App, updates::Topic};
 use crate::{
     domain::{
         board::BoardSummary,
@@ -42,6 +42,22 @@ impl App {
         let boards = boards::list_for_event(&mut tx, event_id).await?;
         tx.commit().await?;
         Ok(EventDetail { event, boards })
+    }
+
+    /// Deletes the event with all its boards and answers.
+    pub async fn delete_event(&self, event_id: &str) -> Result<()> {
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        events::get(&mut tx, event_id)
+            .await?
+            .ok_or(Error::NotFound("event_not_found"))?;
+        let boards = boards::list_for_event(&mut tx, event_id).await?;
+        events::delete(&mut tx, event_id).await?;
+        tx.commit().await?;
+        for summary in boards {
+            self.updates.publish(&Topic::Board(summary.board.id));
+        }
+        self.updates.publish(&Topic::Event(event_id.to_owned()));
+        Ok(())
     }
 
     pub async fn ensure_event(&self, event_id: &str) -> Result<()> {

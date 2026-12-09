@@ -55,6 +55,7 @@ cargo test --locked
 | GET | `/api/host/events` | `[{id, name, created_at, board_count}]` |
 | POST | `/api/host/events` | `{name}` → 201 Event |
 | GET | `/api/host/events/{event}` | Event，附带 `boards: [{…board, question_count, answer_count}]` |
+| DELETE | `/api/host/events/{event}` | 删除活动，连同其下所有展示、题目和答卷 → 204 |
 | GET | `/api/host/events/{event}/updates` | SSE：该活动下任一展示发生变化时推送 |
 | POST | `/api/host/events/{event}/boards` | `{title, effect_id, questions:[{prompt, type, options?}]}` → 201 BoardDetail（状态为 `draft`） |
 | GET | `/api/host/boards/{board}` | BoardDetail：`{…board, answer_count, questions:[{id, position, prompt, type, options:[{id, label}]}]}` |
