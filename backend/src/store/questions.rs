@@ -4,15 +4,22 @@ use crate::{
     error::{Error, Result},
 };
 
-pub async fn insert_all(conn: &mut Conn, board_id: &str, specs: &[QuestionSpec]) -> Result<()> {
+/// Stores `specs` as version `version` of the board's questions.
+pub async fn insert_all(
+    conn: &mut Conn,
+    board_id: &str,
+    version: i64,
+    specs: &[QuestionSpec],
+) -> Result<()> {
     for (position, spec) in specs.iter().enumerate() {
         let question_id = new_id();
         sqlx::query(
-            "INSERT INTO board_questions (id, board_id, position, prompt, question_type, effect_id)
-             VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT INTO board_questions (id, board_id, version, position, prompt, question_type, effect_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(&question_id)
         .bind(board_id)
+        .bind(version)
         .bind(position as i64)
         .bind(&spec.prompt)
         .bind(spec.question_type.as_str())
@@ -34,29 +41,23 @@ pub async fn insert_all(conn: &mut Conn, board_id: &str, specs: &[QuestionSpec])
     Ok(())
 }
 
-/// Removes the board's questions; options and answers go with them (ON DELETE CASCADE).
-pub async fn delete_for_board(conn: &mut Conn, board_id: &str) -> Result<()> {
-    sqlx::query("DELETE FROM board_questions WHERE board_id = ?")
-        .bind(board_id)
-        .execute(conn)
-        .await?;
-    Ok(())
-}
-
-pub async fn list_for_board(conn: &mut Conn, board_id: &str) -> Result<Vec<Question>> {
+/// The questions of one version of a board, in order.
+pub async fn list_version(conn: &mut Conn, board_id: &str, version: i64) -> Result<Vec<Question>> {
     let rows: Vec<(String, i64, String, String, String)> = sqlx::query_as(
         "SELECT id, position, prompt, question_type, effect_id FROM board_questions
-         WHERE board_id = ? ORDER BY position",
+         WHERE board_id = ? AND version = ? ORDER BY position",
     )
     .bind(board_id)
+    .bind(version)
     .fetch_all(&mut *conn)
     .await?;
     let options: Vec<(String, String, String)> = sqlx::query_as(
         "SELECT o.question_id, o.id, o.label FROM question_options o
          JOIN board_questions q ON q.id = o.question_id
-         WHERE q.board_id = ? ORDER BY o.question_id, o.position",
+         WHERE q.board_id = ? AND q.version = ? ORDER BY o.question_id, o.position",
     )
     .bind(board_id)
+    .bind(version)
     .fetch_all(&mut *conn)
     .await?;
     rows.into_iter()
@@ -82,19 +83,13 @@ pub async fn list_for_board(conn: &mut Conn, board_id: &str) -> Result<Vec<Quest
         .collect()
 }
 
-/// Rebinds one question to another effect. Returns false if the question is not on the board.
-pub async fn set_effect(
-    conn: &mut Conn,
-    board_id: &str,
-    question_id: &str,
-    effect_id: &str,
-) -> Result<bool> {
-    let updated =
-        sqlx::query("UPDATE board_questions SET effect_id = ? WHERE id = ? AND board_id = ?")
-            .bind(effect_id)
-            .bind(question_id)
-            .bind(board_id)
-            .execute(conn)
-            .await?;
-    Ok(updated.rows_affected() > 0)
+/// Whether the question belongs to any version of the board.
+pub async fn exists_in_board(conn: &mut Conn, board_id: &str, question_id: &str) -> Result<bool> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM board_questions WHERE id = ? AND board_id = ?)",
+    )
+    .bind(question_id)
+    .bind(board_id)
+    .fetch_one(conn)
+    .await?)
 }

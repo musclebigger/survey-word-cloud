@@ -2,7 +2,7 @@ use super::{State, session::HostSession};
 use crate::{
     domain::{board::BoardStatus, results::QuestionResults},
     error::Result,
-    service::boards::{BoardDetail, BoardPatch, NewBoard, QuestionPatch, QuestionsInput},
+    service::boards::{BoardDetail, BoardPatch, NewBoard, Publication},
 };
 use axum::{
     Json,
@@ -40,27 +40,13 @@ pub async fn update(
     Ok(Json(state.app.rename_board(&board, patch).await?))
 }
 
-pub async fn replace_questions(
+pub async fn publish(
     AxumState(state): AxumState<State>,
     _: HostSession,
     Path(board): Path<String>,
-    Json(input): Json<QuestionsInput>,
+    Json(publication): Json<Publication>,
 ) -> Result<Json<BoardDetail>> {
-    Ok(Json(state.app.replace_questions(&board, input).await?))
-}
-
-pub async fn update_question(
-    AxumState(state): AxumState<State>,
-    _: HostSession,
-    Path((board, question)): Path<(String, String)>,
-    Json(patch): Json<QuestionPatch>,
-) -> Result<Json<BoardDetail>> {
-    Ok(Json(
-        state
-            .app
-            .set_question_effect(&board, &question, patch)
-            .await?,
-    ))
+    Ok(Json(state.app.publish(&board, publication).await?))
 }
 
 pub async fn open(

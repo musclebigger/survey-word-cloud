@@ -62,20 +62,27 @@ pub async fn insert(
     Ok(())
 }
 
-pub async fn count_for_board(conn: &mut Conn, board_id: &str) -> Result<i64> {
+/// Answers to the board's current version.
+pub async fn count_current(conn: &mut Conn, board_id: &str) -> Result<i64> {
     Ok(sqlx::query_scalar(
-        "SELECT COUNT(*) FROM answers a JOIN board_questions q ON q.id = a.question_id
-         WHERE q.board_id = ?",
+        "SELECT COUNT(*) FROM answers a
+         JOIN board_questions q ON q.id = a.question_id
+         JOIN boards b ON b.id = q.board_id AND b.version = q.version
+         WHERE b.id = ?",
     )
     .bind(board_id)
     .fetch_one(conn)
     .await?)
 }
 
-/// Deletes every answer on the board; answer texts and options go with them (ON DELETE CASCADE).
-pub async fn clear_for_board(conn: &mut Conn, board_id: &str) -> Result<u64> {
+/// Deletes the answers to the board's current version; earlier versions are left untouched.
+/// Answer texts and options go with them (ON DELETE CASCADE).
+pub async fn clear_current(conn: &mut Conn, board_id: &str) -> Result<u64> {
     Ok(sqlx::query(
-        "DELETE FROM answers WHERE question_id IN (SELECT id FROM board_questions WHERE board_id = ?)",
+        "DELETE FROM answers WHERE question_id IN (
+             SELECT q.id FROM board_questions q
+             JOIN boards b ON b.id = q.board_id AND b.version = q.version
+             WHERE b.id = ?)",
     )
     .bind(board_id)
     .execute(conn)

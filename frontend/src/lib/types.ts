@@ -18,6 +18,8 @@ export interface Board {
   event_id: string;
   title: string;
   status: BoardStatus;
+  /** Published version of the questions; publishing creates the next one. */
+  version: number;
   created_at: number;
 }
 

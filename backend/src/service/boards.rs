@@ -2,7 +2,7 @@ use super::App;
 use crate::{
     domain::{
         board::{Board, BoardStatus, MAX_TITLE, check_question_count},
-        question::{Question, QuestionInput, QuestionSpec, validate_effect_id},
+        question::{Question, QuestionInput, QuestionSpec},
         results::QuestionResults,
         text,
     },
@@ -22,17 +22,13 @@ pub struct BoardPatch {
     pub title: String,
 }
 
+/// The complete set of questions (content and effects) to publish as the next version.
 #[derive(Debug, Deserialize)]
-pub struct QuestionsInput {
+pub struct Publication {
     pub questions: Vec<QuestionInput>,
 }
 
-/// Presentation of one question; can change at any time, answers or not.
-#[derive(Debug, Deserialize)]
-pub struct QuestionPatch {
-    pub effect_id: String,
-}
-
+/// A board with its current version of questions and the answers to that version.
 #[derive(Debug, Serialize)]
 pub struct BoardDetail {
     #[serde(flatten)]
@@ -53,8 +49,8 @@ async fn require_board(conn: &mut Conn, board_id: &str) -> Result<Board> {
 }
 
 async fn load_detail(conn: &mut Conn, board: Board) -> Result<BoardDetail> {
-    let answer_count = answers::count_for_board(conn, &board.id).await?;
-    let questions = questions::list_for_board(conn, &board.id).await?;
+    let answer_count = answers::count_current(conn, &board.id).await?;
+    let questions = questions::list_version(conn, &board.id, board.version).await?;
     Ok(BoardDetail {
         board,
         answer_count,
@@ -63,6 +59,7 @@ async fn load_detail(conn: &mut Conn, board: Board) -> Result<BoardDetail> {
 }
 
 impl App {
+    /// Creates a draft board whose questions are version 1.
     pub async fn create_board(&self, event_id: &str, input: NewBoard) -> Result<BoardDetail> {
         let title = text::required(&input.title, MAX_TITLE, "invalid_title")?;
         let specs = validate_questions(input.questions)?;
@@ -72,7 +69,7 @@ impl App {
             .await?
             .ok_or(Error::NotFound("event_not_found"))?;
         let board = boards::insert(&mut tx, event_id, &title).await?;
-        questions::insert_all(&mut tx, &board.id, &specs).await?;
+        questions::insert_all(&mut tx, &board.id, board.version, &specs).await?;
         let detail = load_detail(&mut tx, board).await?;
         tx.commit().await?;
         self.board_changed(&detail.board);
@@ -99,42 +96,17 @@ impl App {
         Ok(detail)
     }
 
-    /// Rebinds one question to another effect. Allowed with answers: it only changes how
-    /// results are presented, never what was asked.
-    pub async fn set_question_effect(
-        &self,
-        board_id: &str,
-        question_id: &str,
-        patch: QuestionPatch,
-    ) -> Result<BoardDetail> {
-        let effect_id = validate_effect_id(&patch.effect_id)?;
-        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
-        let board = require_board(&mut tx, board_id).await?;
-        if !questions::set_effect(&mut tx, board_id, question_id, &effect_id).await? {
-            return Err(Error::NotFound("question_not_found"));
-        }
-        let detail = load_detail(&mut tx, board).await?;
-        tx.commit().await?;
-        self.board_changed(&detail.board);
-        Ok(detail)
-    }
-
-    /// Replaces all questions. Refused once the board has answers: clear them first, so
-    /// results can never describe questions other than the ones answered.
-    pub async fn replace_questions(
-        &self,
-        board_id: &str,
-        input: QuestionsInput,
-    ) -> Result<BoardDetail> {
-        let specs = validate_questions(input.questions)?;
+    /// Publishes the questions as the board's next version. Nothing is modified or deleted:
+    /// earlier versions and their answers stay stored, and the screen, the participant page and
+    /// the results switch to the new version, which starts with no answers.
+    pub async fn publish(&self, board_id: &str, publication: Publication) -> Result<BoardDetail> {
+        let specs = validate_questions(publication.questions)?;
 
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        require_board(&mut tx, board_id).await?;
+        let version = boards::next_version(&mut tx, board_id).await?;
+        questions::insert_all(&mut tx, board_id, version, &specs).await?;
         let board = require_board(&mut tx, board_id).await?;
-        if answers::count_for_board(&mut tx, board_id).await? > 0 {
-            return Err(Error::Conflict("board_has_answers"));
-        }
-        questions::delete_for_board(&mut tx, board_id).await?;
-        questions::insert_all(&mut tx, board_id, &specs).await?;
         let detail = load_detail(&mut tx, board).await?;
         tx.commit().await?;
         self.board_changed(&detail.board);
@@ -156,16 +128,17 @@ impl App {
         Ok(detail)
     }
 
-    /// Deletes every answer on the board and returns how many were removed.
+    /// Deletes the answers to the current version and returns how many were removed.
     pub async fn clear_answers(&self, board_id: &str) -> Result<u64> {
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let board = require_board(&mut tx, board_id).await?;
-        let removed = answers::clear_for_board(&mut tx, board_id).await?;
+        let removed = answers::clear_current(&mut tx, board_id).await?;
         tx.commit().await?;
         self.board_changed(&board);
         Ok(removed)
     }
 
+    /// Deletes the board with every version of its questions and answers.
     pub async fn delete_board(&self, board_id: &str) -> Result<()> {
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let board = require_board(&mut tx, board_id).await?;
@@ -175,12 +148,12 @@ impl App {
         Ok(())
     }
 
-    /// Results of every question on the board, read from one snapshot.
+    /// Results of every question in the current version, read from one snapshot.
     pub async fn board_results(&self, board_id: &str) -> Result<Vec<QuestionResults>> {
         let mut tx = self.pool.begin().await?;
-        require_board(&mut tx, board_id).await?;
+        let board = require_board(&mut tx, board_id).await?;
         let mut all = Vec::new();
-        for question in questions::list_for_board(&mut tx, board_id).await? {
+        for question in questions::list_version(&mut tx, board_id, board.version).await? {
             all.push(results::for_question(&mut tx, &question).await?);
         }
         tx.commit().await?;

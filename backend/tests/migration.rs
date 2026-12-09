@@ -39,12 +39,14 @@ async fn legacy_database() -> SqlitePool {
     pool
 }
 
-async fn apply_0004(pool: &SqlitePool) {
-    sqlx::raw_sql(include_str!("../migrations/0004_question_effects.sql"))
-        .execute(pool)
-        .await
-        .unwrap();
+async fn apply(pool: &SqlitePool, migrations: &[&str]) {
+    for migration in migrations {
+        sqlx::raw_sql(migration).execute(pool).await.unwrap();
+    }
 }
+
+const M0004: &str = include_str!("../migrations/0004_question_effects.sql");
+const M0005: &str = include_str!("../migrations/0005_question_versions.sql");
 
 #[tokio::test]
 async fn question_sets_become_boards() {
@@ -136,7 +138,7 @@ async fn board_effects_move_to_their_questions() {
         .execute(&pool)
         .await
         .unwrap();
-    apply_0004(&pool).await;
+    apply(&pool, &[M0004]).await;
 
     let effects: Vec<(String, String)> =
         sqlx::query_as("SELECT id, effect_id FROM board_questions ORDER BY id")
@@ -165,4 +167,57 @@ async fn board_effects_move_to_their_questions() {
         .map(|row| row.get(0))
         .collect();
     assert!(!board_columns.iter().any(|column| column == "effect_id"));
+}
+
+#[tokio::test]
+async fn questions_become_version_one_without_losing_answers() {
+    let pool = legacy_database().await;
+    apply(&pool, &[M0004, M0005]).await;
+
+    let versions: Vec<i64> = sqlx::query_scalar("SELECT DISTINCT version FROM boards")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(versions, [1]);
+    let question_versions: Vec<i64> =
+        sqlx::query_scalar("SELECT DISTINCT version FROM board_questions")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(question_versions, [1]);
+    for (table, expected) in [("board_questions", 5), ("answers", 3), ("answer_texts", 3)] {
+        let count: i64 = sqlx::query_scalar(&format!("SELECT COUNT(*) FROM {table}"))
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(count, expected, "{table}");
+    }
+
+    // Foreign keys point at the rebuilt tables, and cascades still work.
+    let broken: Vec<(String,)> = sqlx::query_as("SELECT \"table\" FROM pragma_foreign_key_check")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert!(broken.is_empty(), "{broken:?}");
+    sqlx::query("DELETE FROM boards WHERE id = 's1'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let answers: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM answers")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        answers, 1,
+        "deleting a board cascades to its questions and answers"
+    );
+
+    // The same position can now exist once per version.
+    sqlx::query(
+        "INSERT INTO board_questions (id, board_id, version, position, prompt, question_type, effect_id)
+         VALUES ('q5', 's2', 2, 0, 'Next?', 'open_text', 'blocks')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
 }

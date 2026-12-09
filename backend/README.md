@@ -36,7 +36,7 @@ cargo test --locked
 - **展示（Board）**：一组有序的题目，最多 4 道。每个展示有自己的参与者入口和二维码（`/join/{board}`）、投屏页（`/screen/{board}`），以及状态（`draft` → `open` ⇄ `closed`）。
 - **题型**：`open_text`（开放题）、`single_choice`（单选，2 到 10 个选项）、`multiple_choice`（多选）、`true_false`（判断题，自动生成 True 和 False 两个选项）。
 - **效果（Effect）**：每道题各自选一个效果，用来决定这道题在投屏上怎么展示，和题型没有任何绑定。效果由前端提供（`frontend/src/effects/`）。后端只把 `effect_id` 当作不透明的标识存下来，只校验格式（小写字母、数字、`-`、`_`，最长 64 个字符），不解读它的含义。所有题型的统计结果都是同一种结构，所以任何效果都能展示任何题型。
-- **题目锁定**：展示有答卷后，题目内容（题型、题干、选项）不能再替换，会返回 409 `board_has_answers`，需要先清空答卷。标题和每道题的效果随时可以改，因为它们只影响展示，不改变已经问过的内容。
+- **版本发布**：题目（题型、题干、选项、效果）按版本管理。展示创建时就是版本 1。每次发布都会生成下一个版本，参与者页、投屏和统计都切换到新版本，新版本从 0 开始收集。旧版本的题目和答卷原样保存在数据库里，不修改也不删除，所以不需要锁，也不存在结果和题目对不上的问题。参与者如果还停留在旧版本上提交，会收到 409 `question_outdated`，刷新后即可回答新版本。标题随时可以改，不产生新版本。
 
 ## 接口
 
@@ -51,12 +51,11 @@ cargo test --locked
 | DELETE | `/api/host/events/{event}` | 删除活动，连同其下所有展示、题目和答卷 → 204 |
 | GET | `/api/host/events/{event}/updates` | SSE：该活动下任一展示发生变化时推送 |
 | POST | `/api/host/events/{event}/boards` | `{title, questions:[{prompt, type, options?, effect_id}]}` → 201 BoardDetail（状态为 `draft`） |
-| GET | `/api/host/boards/{board}` | BoardDetail：`{…board, answer_count, questions:[{id, position, prompt, type, options:[{id, label}], effect_id}]}` |
+| GET | `/api/host/boards/{board}` | BoardDetail：`{…board, version, answer_count, questions:[…]}`，`answer_count` 和 `questions` 都只包含当前版本 |
 | PATCH | `/api/host/boards/{board}` | `{title}` |
-| PATCH | `/api/host/boards/{board}/questions/{question}` | `{effect_id}`，切换这道题的效果，有答卷时也可以 |
-| PUT | `/api/host/boards/{board}/questions` | `{questions:[…]}`，有答卷时返回 409 |
+| POST | `/api/host/boards/{board}/publish` | `{questions:[{prompt, type, options?, effect_id}]}` → BoardDetail，把这组题目发布为下一个版本 |
 | POST | `/api/host/boards/{board}/open`、`/close` | 开始或停止收集 |
-| POST | `/api/host/boards/{board}/answers/clear` | → `{removed}` |
+| POST | `/api/host/boards/{board}/answers/clear` | 清空当前版本的答卷，旧版本不受影响 → `{removed}` |
 | DELETE | `/api/host/boards/{board}` | → 204 |
 | GET | `/api/host/boards/{board}/results` | `[{question_id, submission_count, items:[{key, label, count, share}]}]` |
 | GET | `/api/host/boards/{board}/updates` | SSE：先推送 `ready`，之后每次变化推送 `changed`（150ms 内的多次变化合并为一次） |
@@ -80,7 +79,7 @@ cargo test --locked
 |---|---|
 | 422 | 校验失败 |
 | 404 | 资源不存在 |
-| 409 | 与当前状态冲突，例如 `board_not_open`、`already_submitted`、`board_has_answers` |
+| 409 | 与当前状态冲突，例如 `board_not_open`、`already_submitted`、`question_outdated` |
 | 401 | 未登录或未加入 |
 | 503 | 数据库繁忙 |
 
@@ -88,5 +87,6 @@ cargo test --locked
 
 - `0003_boards.sql`：把旧的题组数据无损迁移到新结构。每个旧题组（或单独发布的题目）变成一个展示，题目 id 和答卷保持不变。
 - `0004_question_effects.sql`：效果从展示下放到每道题，原来展示上的效果会复制给它的每道题。
+- `0005_question_versions.sql`：题目加入版本号，现有题目都归为版本 1。因为 SQLite 不能修改约束，所以要重建题目表及其子表。重建在事务内完成：先建新表并复制数据，再从最末端的子表开始删除旧表，这样不会触发级联删除；最后把新表改回原来的表名。
 
-这两个迁移的逻辑都由 `tests/migration.rs` 覆盖。
+这些迁移的逻辑都由 `tests/migration.rs` 覆盖。

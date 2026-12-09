@@ -53,13 +53,13 @@
 .qr-large { width: 100%; max-width: 220px; height: auto; margin: 14px auto 0; }
 
 .badge { display: inline-block; font-size: .72rem; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.badge.draft-changed { color: #1a1a24; background: #ffb86b; border-color: #ffb86b; }
+.publish-row { position: sticky; bottom: 0; padding: 12px 0; background: #2e2e38; }
 .badge.open { color: #1a1a24; background: var(--yellow); border-color: var(--yellow); }
-.chip { display: inline-block; font-size: .72rem; padding: 2px 8px; border-radius: 99px; background: #44444f; color: #e5e5ed; white-space: nowrap; }
 
 /* Effect cards */
 .effect-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 8px; }
 .field-label { margin: 8px 0 0; font-size: .78rem; color: var(--muted); }
-.question-effect { display: flex; align-items: center; gap: 10px; margin-top: 6px; font-size: .85rem; }
 .effect-card { display: grid; align-content: start; gap: 8px; text-align: left; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: #1f1f29; }
 .effect-card:not(:disabled):hover { border-color: #c4c4cd80; }
 .effect-card.selected { border-color: var(--yellow); box-shadow: inset 0 0 0 1px var(--yellow); }
@@ -78,9 +78,6 @@
 .question-row select { flex: 1; }
 .options-editor { display: grid; gap: 6px; padding-left: 12px; border-left: 2px solid var(--line); }
 .options-editor .quiet { justify-self: start; }
-.question-list { margin: 12px 0 0; padding-left: 20px; display: grid; gap: 10px; }
-.question-list li span:first-child { margin-right: 8px; }
-.question-list .options { display: block; font-size: .85rem; margin-top: 3px; }
 
 /* Board page */
 .admin-grid { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: 20px; align-items: start; }

@@ -41,13 +41,16 @@ impl BoardStatus {
     }
 }
 
-/// An ordered list of questions with its own QR code and projector screen.
+/// An ordered list of questions with its own QR code and projector screen. Questions are
+/// versioned: publishing creates a new version, earlier versions and their answers are kept.
 #[derive(Debug, Clone, Serialize)]
 pub struct Board {
     pub id: String,
     pub event_id: String,
     pub title: String,
     pub status: BoardStatus,
+    /// The published version of the questions; participants, screen and results use only this.
+    pub version: i64,
     pub created_at: i64,
 }
 

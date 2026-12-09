@@ -124,109 +124,111 @@ async fn board_input_is_validated() {
 }
 
 #[tokio::test]
-async fn questions_are_locked_once_answered_but_effects_are_not() {
+async fn publishing_starts_a_new_version_and_keeps_earlier_answers() {
     let server = TestServer::start().await;
     let event = server.event().await;
     let board = server
         .board(&event, json!([open_text("Why?", "blocks")]))
         .await;
     let board_id = id(&board);
-    let question = id(&board["questions"][0]);
+    let first = id(&board["questions"][0]);
+    assert_eq!(board["version"], 1);
     server.open(&board_id).await;
     let participant = guest(&server.base, &board_id).await;
     answer(
         &participant,
         &server.base,
         &board_id,
-        json!({ "question_id": question, "text": "Speed" }),
+        json!({ "question_id": first, "text": "Speed" }),
     )
     .await;
 
-    // Presentation can change while answers exist.
-    let (status, updated) = server
-        .patch(
-            &format!("/api/host/boards/{board_id}/questions/{question}"),
-            json!({ "effect_id": "bars" }),
+    // Publishing works with answers present; even an effect-only change is a new version.
+    let (status, published) = server
+        .post(
+            &format!("/api/host/boards/{board_id}/publish"),
+            json!({ "questions": [open_text("Why?", "bars"), open_text("And how?", "blocks")] }),
         )
         .await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(updated["questions"][0]["effect_id"], "bars");
-    assert_eq!(updated["answer_count"], 1);
+    assert_eq!(published["version"], 2);
+    assert_eq!(published["status"], "open");
+    assert_eq!(published["answer_count"], 0);
+    assert_eq!(published["questions"].as_array().unwrap().len(), 2);
+    assert_eq!(published["questions"][0]["effect_id"], "bars");
+    let second = id(&published["questions"][0]);
+    assert_ne!(second, first);
 
-    // Content cannot.
-    let replacement = json!({ "questions": [open_text("What now?", "blocks")] });
-    let (status, body) = server
-        .put(
-            &format!("/api/host/boards/{board_id}/questions"),
-            replacement.clone(),
-        )
-        .await;
+    // Results, the participant page and answers all move to the new version.
+    let results = server.results(&board_id).await;
+    assert_eq!(results.as_array().unwrap().len(), 2);
+    assert_eq!(results[0]["submission_count"], 0);
+    let (_, view) = send(participant.get(server.url(&format!("/api/boards/{board_id}")))).await;
+    assert_eq!(view["questions"][0]["id"], second.as_str());
+    assert_eq!(view["questions"][0]["submitted"], false);
+    let (status, body) = answer(
+        &participant,
+        &server.base,
+        &board_id,
+        json!({ "question_id": first, "text": "Late" }),
+    )
+    .await;
     assert_eq!(
         (status, body["error"].as_str()),
-        (StatusCode::CONFLICT, Some("board_has_answers"))
+        (StatusCode::CONFLICT, Some("question_outdated"))
     );
+    let (status, _) = answer(
+        &participant,
+        &server.base,
+        &board_id,
+        json!({ "question_id": second, "text": "Speed" }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
 
-    let (status, cleared) = server
+    // Clearing affects only the current version.
+    let (_, cleared) = server
         .post(
             &format!("/api/host/boards/{board_id}/answers/clear"),
             json!({}),
         )
         .await;
-    assert_eq!(
-        (status, cleared["removed"].as_u64()),
-        (StatusCode::OK, Some(1))
-    );
-
-    let (status, updated) = server
-        .put(
-            &format!("/api/host/boards/{board_id}/questions"),
-            replacement,
-        )
-        .await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(updated["questions"][0]["prompt"], "What now?");
-    assert_eq!(updated["answer_count"], 0);
-    assert_eq!(updated["status"], "open");
+    assert_eq!(cleared["removed"], 1);
 }
 
 #[tokio::test]
-async fn question_effect_updates_are_validated() {
+async fn publications_are_validated() {
     let server = TestServer::start().await;
     let event = server.event().await;
-    let board = server
+    let board_id = id(&server
         .board(&event, json!([open_text("Why?", "blocks")]))
-        .await;
-    let board_id = id(&board);
-    let question = id(&board["questions"][0]);
-
-    let (status, body) = server
-        .patch(
-            &format!("/api/host/boards/{board_id}/questions/{question}"),
-            json!({ "effect_id": "Bad Id" }),
+        .await);
+    let path = format!("/api/host/boards/{board_id}/publish");
+    for (body, code) in [
+        (json!({ "questions": [] }), "questions_required"),
+        (
+            json!({ "questions": [open_text("Why?", "Bad Id")] }),
+            "invalid_effect",
+        ),
+    ] {
+        let (status, error) = server.post(&path, body).await;
+        assert_eq!(
+            (status, error["error"].as_str()),
+            (StatusCode::UNPROCESSABLE_ENTITY, Some(code))
+        );
+    }
+    let (_, detail) = server.get(&format!("/api/host/boards/{board_id}")).await;
+    assert_eq!(
+        detail["version"], 1,
+        "a rejected publication changes nothing"
+    );
+    let (status, _) = server
+        .post(
+            "/api/host/boards/00000000-0000-0000-0000-000000000000/publish",
+            json!({ "questions": [open_text("Why?", "blocks")] }),
         )
         .await;
-    assert_eq!(
-        (status, body["error"].as_str()),
-        (StatusCode::UNPROCESSABLE_ENTITY, Some("invalid_effect"))
-    );
-
-    // A question of another board cannot be reached through this board.
-    let other = server
-        .board(&event, json!([open_text("Other?", "blocks")]))
-        .await;
-    let (status, body) = server
-        .patch(
-            &format!(
-                "/api/host/boards/{board_id}/questions/{}",
-                id(&other["questions"][0])
-            ),
-            json!({ "effect_id": "bars" }),
-        )
-        .await;
-    assert_eq!(
-        (status, body["error"].as_str()),
-        (StatusCode::NOT_FOUND, Some("question_not_found"))
-    );
+    assert_eq!(status, StatusCode::NOT_FOUND);
 }
 
 #[tokio::test]

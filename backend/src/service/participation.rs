@@ -43,7 +43,7 @@ impl App {
             Some(guest_id) => answers::answered_questions(&mut tx, board_id, guest_id).await?,
             None => Default::default(),
         };
-        let questions = questions::list_for_board(&mut tx, board_id).await?;
+        let questions = questions::list_version(&mut tx, board_id, board.version).await?;
         tx.commit().await?;
         Ok(GuestBoard {
             id: board.id,
@@ -59,7 +59,7 @@ impl App {
         })
     }
 
-    /// One answer per guest and question. Resending the same answer is accepted (even after
+    /// One answer per guest and question of the current version. Resending the same answer is accepted (even after
     /// the board closed); a different second answer is a conflict.
     pub async fn submit_answer(
         &self,
@@ -71,11 +71,20 @@ impl App {
         let board = boards::get(&mut tx, board_id)
             .await?
             .ok_or(Error::NotFound("board_not_found"))?;
-        let question = questions::list_for_board(&mut tx, board_id)
+        let current = questions::list_version(&mut tx, board_id, board.version)
             .await?
             .into_iter()
-            .find(|question| question.id == input.question_id)
-            .ok_or(Error::NotFound("question_not_found"))?;
+            .find(|question| question.id == input.question_id);
+        let Some(question) = current else {
+            // A participant still showing an earlier version: tell them to reload.
+            return Err(
+                if questions::exists_in_board(&mut tx, board_id, &input.question_id).await? {
+                    Error::Conflict("question_outdated")
+                } else {
+                    Error::NotFound("question_not_found")
+                },
+            );
+        };
         let answer = Answer::parse(&question, &input)?;
 
         if let Some(existing) = answers::find(&mut tx, &question.id, guest_id).await? {

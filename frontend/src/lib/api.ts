@@ -12,7 +12,7 @@ const MESSAGES: Record<string, string> = {
   question_not_found: 'This question no longer exists.',
   board_not_open: 'This board is not collecting answers right now.',
   already_submitted: 'You already answered this question.',
-  board_has_answers: 'Questions are locked because the board has answers. Clear the answers first.',
+  question_outdated: 'The questions were just updated. Please answer the new version.',
   join_required: 'Open the invite link again to join.',
   invalid_effect: 'Choose an effect for every question.',
   questions_required: 'Add at least one question.',
@@ -68,9 +68,8 @@ export const hostApi = {
     request<BoardDetail>('POST', '/api/host/events/' + enc(eventId) + '/boards', input),
   board: (id: string) => request<BoardDetail>('GET', board(id)),
   renameBoard: (id: string, title: string) => request<BoardDetail>('PATCH', board(id), { title }),
-  setQuestionEffect: (id: string, questionId: string, effectId: string) =>
-    request<BoardDetail>('PATCH', board(id) + '/questions/' + enc(questionId), { effect_id: effectId }),
-  replaceQuestions: (id: string, questions: QuestionInput[]) => request<BoardDetail>('PUT', board(id) + '/questions', { questions }),
+  /** Publishes the questions as the next version; earlier versions and answers stay stored. */
+  publish: (id: string, questions: QuestionInput[]) => request<BoardDetail>('POST', board(id) + '/publish', { questions }),
   openBoard: (id: string) => request<BoardDetail>('POST', board(id) + '/open'),
   closeBoard: (id: string) => request<BoardDetail>('POST', board(id) + '/close'),
   clearAnswers: (id: string) => request<{ removed: number }>('POST', board(id) + '/answers/clear'),
