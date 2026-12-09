@@ -1,5 +1,6 @@
 import type { EffectSnapshot } from '../effects/types';
 import { Field } from './Field';
+import './stage.css';
 
 interface StageProps {
   prompt: string;

@@ -1,5 +1,6 @@
 import { getRenderer } from '../../../effects/registry';
 import type { Effect } from '../../../lib/types';
+import { EffectPreview } from './EffectPreview';
 import { QUESTION_TYPE_LABELS } from './labels';
 
 interface Props {
@@ -21,6 +22,7 @@ export function EffectCard({ effect, selected, disabledReason, onSelect }: Props
       aria-pressed={selected}
       onClick={onSelect}
     >
+      {!missingRenderer && <EffectPreview effect={effect} />}
       <strong>{effect.name}</strong>
       <span className="effect-description">{effect.description}</span>
       <span className="chips">

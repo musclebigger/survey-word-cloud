@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { getRenderer } from '../effects/registry';
 import type { EffectSnapshot, FieldEffect } from '../effects/types';
+import './field.css';
 
 interface FieldProps {
   effectId: string;
