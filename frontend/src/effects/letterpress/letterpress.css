@@ -1,0 +1,81 @@
+.lp-sheet {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  container-type: size;
+  background:
+    radial-gradient(ellipse at 38% 12%, #efede808, transparent 62%),
+    radial-gradient(ellipse at 50% 55%, #262622, #141415 87%);
+}
+
+.lp-sheet::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: .28;
+  background-image:
+    repeating-linear-gradient(118deg, transparent 0 2px, #f9f2df0a 2px 3px, transparent 3px 7px),
+    radial-gradient(circle, #f9f2df28 .45px, transparent .8px);
+  background-size: auto, 4px 5px;
+  mask-image: radial-gradient(ellipse at center, black, transparent 92%);
+}
+
+.lp-imprint {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  width: var(--column);
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: .32em;
+  font: var(--weight, 520) clamp(.67rem, min(calc(10cqw * var(--scale) * var(--length-scale, 1)), calc(13cqh * var(--scale) * var(--length-scale, 1))), 6rem) / 1.02
+    "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  color: #e6e1d4;
+  text-align: center;
+  letter-spacing: -.055em;
+}
+
+.lp-type {
+  position: relative;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.lp-word { display: block; text-shadow: 0 -1px #090909, 0 2px #ffffff20; }
+
+.lp-foil {
+  position: absolute;
+  inset: 0;
+  color: #ffe600;
+  opacity: 0;
+  text-shadow: 0 -1px #4f4700, 0 1px #fff07c44;
+  transition: opacity 340ms ease-out;
+  pointer-events: none;
+}
+
+.lp-lead .lp-foil { opacity: 1; }
+.lp-counter {
+  position: relative;
+  flex: none;
+  display: inline-grid;
+  overflow: hidden;
+  margin-top: .22em;
+  padding: .03em .1em;
+  min-width: 1ch;
+  font: 610 .31em / 1.15 "Segoe UI", system-ui, sans-serif;
+  letter-spacing: .01em;
+  font-variant-numeric: tabular-nums;
+  color: #b6b1a3;
+}
+.lp-lead .lp-counter { color: #ffe600; }
+.lp-counter > span { grid-area: 1 / 1; }
+.lp-previous { opacity: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-foil { transition: none; }
+}
