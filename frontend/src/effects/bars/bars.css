@@ -1,0 +1,62 @@
+/* Option bars effect. Scoped to elements the effect creates. */
+.fx-bars {
+  --gap: clamp(8px, 1.4vh, 16px);
+  --row: min(clamp(44px, 9vh, 96px), calc((100% - (var(--rows) - 1) * var(--gap)) / var(--rows)));
+  position: absolute;
+  inset: clamp(18px, 4vh, 42px) clamp(18px, 4%, 48px);
+}
+.fx-bars .bar-row {
+  position: absolute;
+  inset-inline: 0;
+  /* `top`, not translate: percentages in --row must resolve against the container height. */
+  top: calc(var(--rank) * (var(--row) + var(--gap)));
+  height: var(--row);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(10px, 1.5vw, 22px);
+  transition: top 600ms cubic-bezier(.19, .9, .24, 1);
+}
+.fx-bars .bar-track {
+  position: relative;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+  background: #1c1c25;
+  overflow: hidden;
+}
+.fx-bars .bar-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--fill);
+  background: #44444f;
+  transition: width 600ms cubic-bezier(.19, .9, .24, 1);
+}
+.fx-bars .bar-label {
+  position: relative;
+  padding-inline: clamp(12px, 1.5vw, 22px);
+  /* Long answers wrap to two lines before being cut. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: clamp(.95rem, 1.7vw, 1.8rem);
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -.03em;
+  color: #e5e5ed;
+}
+.fx-bars .bar-numbers {
+  display: grid;
+  justify-items: end;
+  min-width: 4ch;
+  font-variant-numeric: tabular-nums;
+}
+.fx-bars .bar-count { font-size: clamp(1.1rem, 2.2vw, 2.2rem); font-weight: 750; line-height: 1; }
+.fx-bars .bar-share { font-size: clamp(.75rem, 1vw, .95rem); color: #9292a0; }
+.fx-bars .leader .bar-fill { background: var(--yellow); }
+.fx-bars .leader .bar-label { color: #1a1a24; }
+.fx-bars .leader .bar-count { color: var(--yellow); }

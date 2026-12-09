@@ -1,0 +1,13 @@
+/* Effect host. Its size comes from the context (stage, preview); the effect fills it. */
+.field {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: #08080b;
+  border: 1px solid #43434f;
+  border-radius: 11px;
+  box-shadow: inset 0 0 26px #0009;
+}
+.field-layer { position: absolute; inset: 0; }
+.field .empty { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; color: #9292a0; font-size: .88rem; pointer-events: none; }
+.field .empty p { margin: 0; }

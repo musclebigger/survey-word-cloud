@@ -1,40 +1,30 @@
-mod auth;
+//! Word Rise backend.
+//!
+//! Layers (each depends only on the ones below it):
+//! - `http`    — axum transport: routes, extractors, status codes, cookies, SSE
+//! - `service` — use cases: validation, transactions, change notifications
+//! - `store`   — SQL persistence, row ↔ domain mapping
+//! - `domain`  — entities and business rules, no IO
+
 mod db;
+mod domain;
 mod error;
-mod survey;
+mod http;
+mod service;
+mod store;
 
-use axum::{Router, extract::DefaultBodyLimit, routing::get};
-use sqlx::SqlitePool;
-use std::{path::Path, sync::Arc};
-use tower_http::trace::TraceLayer;
-
-#[derive(Clone)]
-struct State {
-    pool: SqlitePool,
-    public_url: Arc<str>,
-    password_hash: Arc<str>,
-    secure_cookies: bool,
-    updates: survey::Updates,
-}
+use axum::Router;
+use std::path::Path;
 
 pub async fn app(
     database: &Path,
-    public_url: String,
-    password: &str,
+    host_password: &str,
     secure_cookies: bool,
 ) -> Result<Router, Box<dyn std::error::Error + Send + Sync>> {
-    let state = State {
-        pool: db::connect(database).await?,
-        public_url: public_url.trim_end_matches('/').into(),
-        password_hash: auth::hash(password)?.into(),
+    let pool = db::connect(database).await?;
+    let app = service::App::new(pool, service::auth::hash_password(host_password)?);
+    Ok(http::router(http::State {
+        app,
         secure_cookies,
-        updates: Default::default(),
-    };
-    Ok(Router::new()
-        .route("/healthz", get(|| async { "ok" }))
-        .merge(survey::routes())
-        .route("/api/host/login", axum::routing::post(auth::login))
-        .layer(DefaultBodyLimit::max(8 * 1024))
-        .layer(TraceLayer::new_for_http())
-        .with_state(state))
+    }))
 }

@@ -1,0 +1,58 @@
+/* Stage: one projected question (heading, count, field, answer list, status). */
+.stage {
+  --frame: clamp(12px, 1.55vw, 24px);
+  --inset: clamp(18px, 2.45vw, 38px);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid #3c3c48;
+  border-radius: 21px;
+  background: linear-gradient(155deg, #292932 0%, #202029 40%, #1c1c25 100%);
+  box-shadow: 0 19px 42px #08080e55, inset 0 1px #f6f6fa0d;
+  overflow: hidden;
+}
+.stage-head {
+  display: grid;
+  grid-template-rows: minmax(min-content, 1fr) auto;
+  align-items: end;
+  justify-items: start;
+  gap: 13px;
+  min-height: 150px;
+  padding: 29px var(--inset) 20px;
+}
+.stage-head h1 {
+  position: relative;
+  max-width: min(100%, 38ch);
+  font-size: clamp(1.45rem, 2.45vw, 2.85rem);
+  font-weight: 640;
+  line-height: 1.08;
+  letter-spacing: -.044em;
+  text-wrap: balance;
+}
+.stage-head h1::before {
+  content: "";
+  position: absolute;
+  top: -15px;
+  width: 31px;
+  height: 2px;
+  background: var(--yellow);
+}
+.stage-totals { margin: 0; color: #d4d4dc; font-size: .85rem; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.stage .field { height: clamp(420px, 61vh, 720px); margin: 0 var(--frame) var(--frame); }
+
+.response-list { margin-inline: var(--frame); padding: 0 6px var(--frame); }
+.response-list summary { cursor: pointer; font-size: .88rem; color: #c4c4cd; padding-block: 3px; }
+.response-list ul { padding: 0; margin: 8px 0 0; list-style: none; max-height: 210px; overflow-y: auto; }
+.response-list li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; }
+.response-list li + li { border-top: 1px solid var(--line); }
+.response-list li span { overflow-wrap: anywhere; }
+.stage-foot { display: flex; justify-content: space-between; gap: 12px; padding: 0 var(--inset) var(--frame); color: #e5e5ed; }
+
+@media (max-width: 660px) {
+  .stage { border-radius: 15px; }
+  .stage-head { min-height: 121px; padding-top: 27px; }
+}
+/* The head grows with long prompts instead of overflowing into the field. */
+@media (min-width: 661px) { .stage-head { min-height: clamp(158px, 13.5vw, 195px); } }
+@media (max-width: 450px) { .stage .field { height: 370px; } }

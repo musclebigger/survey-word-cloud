@@ -3,7 +3,8 @@ use std::{env, path::PathBuf};
 pub struct Config {
     pub bind: String,
     pub database: PathBuf,
-    pub public_url: String,
+    /// Set when the public URL is HTTPS, so cookies are marked `Secure`.
+    pub secure_cookies: bool,
     pub password: String,
 }
 
@@ -19,8 +20,8 @@ impl Config {
             database: env::var_os("SURVEY_DATABASE")
                 .map(PathBuf::from)
                 .unwrap_or_else(|| "survey.db".into()),
-            public_url: env::var("SURVEY_PUBLIC_URL")
-                .unwrap_or_else(|_| "http://localhost:8080".into()),
+            secure_cookies: env::var("SURVEY_PUBLIC_URL")
+                .is_ok_and(|url| url.starts_with("https://")),
             password,
         })
     }

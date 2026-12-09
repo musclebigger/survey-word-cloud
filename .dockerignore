@@ -1,7 +1,6 @@
-# Only the frontend files and the Caddyfile are needed for the web image (context = repo root).
+# Web image (context = repo root) only needs the frontend sources and the Caddyfile.
 **
-!frontend/*.html
-!frontend/*.js
-!frontend/*.css
-!frontend/vendor/**
+!frontend/**
+frontend/node_modules
+frontend/dist
 !.github/deploy/Caddyfile

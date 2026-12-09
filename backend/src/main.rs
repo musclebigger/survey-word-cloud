@@ -9,13 +9,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         .init();
     let config = config::Config::load()?;
     let listener = tokio::net::TcpListener::bind(&config.bind).await?;
-    let app = survey_word_cloud::app(
-        &config.database,
-        config.public_url.clone(),
-        &config.password,
-        config.public_url.starts_with("https://"),
-    )
-    .await?;
+    let app =
+        survey_word_cloud::app(&config.database, &config.password, config.secure_cookies).await?;
     tracing::info!(address = %listener.local_addr()?, "server listening");
     axum::serve(listener, app)
         .with_graceful_shutdown(async {
