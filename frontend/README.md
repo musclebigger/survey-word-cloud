@@ -1,20 +1,59 @@
-# Word Rise
+# Word Rise 前端
 
-本机预览服务启动后，打开投屏页 `/` 和提交页 `/demo.html`。每题可独立提交英文词，投屏展示两题的排名。
+技术栈：Vite + React + TypeScript，多页面应用。题目、统计等所有内容都来自后端，前端不预置任何题目。
 
-## 管理端
+| 页面 | 入口 | 地址 |
+|---|---|---|
+| 投屏 | `index.html` → `src/pages/projector` | `/?event=<活动ID>&effect=<效果ID>`，加 `&host=1` 显示全屏按钮 |
+| 管理端 | `admin.html` → `src/pages/admin` | `/admin` |
+| 参与者 | `guest.html` → `src/pages/guest` | `/join/<活动ID>` |
 
-1. 启动现有 Rust 后端，默认监听本机 8080。
-2. 在仓库根目录执行 `node frontend/server.mjs`，打开 [管理端](http://127.0.0.1:4173/admin.html)，输入主持人密码登录。
-3. 新建活动，填写活动名和两道题，或者填写已有活动 ID 打开。本浏览器最近打开的活动会列在下方。后端没有活动列表接口，因此这个列表只保存在本机。
-4. 打开活动后可以做以下操作：
-   - **邀请参与者**：查看二维码和参与链接，可复制链接、下载二维码、打开手机答题页。
-   - **题目**：修改两道题后点击“发布”。发布会开启新一轮，投屏和计数归零，参与者可以重新作答。旧答案仍保存在数据库中，但管理端不再显示。点击“停止收集”会同时关闭两题，结果仍然可见。
-   - **统计**：实时显示每题的答卷数、词条排名、票数和占比，可导出 CSV。
-   - **投屏**：点击“Open projector screen”，打开 `/?event=<活动ID>`。投屏页使用同一浏览器的主持人登录状态，因此要在同一浏览器中打开。
+## 开发
 
-二维码按当前访问管理端的地址生成。用 `127.0.0.1` 打开时，手机无法访问这个地址。需要手机扫码时，请通过局域网 IP 或正式域名打开管理端，并让前端服务监听对应网卡，例如设置 `FRONTEND_HOST=0.0.0.0`。
+需要 Node 20.19 或更高版本，推荐 Node 22。
 
-预览服务器把 API 和 SSE 原样转发给 Rust。可通过 `SURVEY_BACKEND`、`FRONTEND_HOST`、`FRONTEND_PORT` 改地址。正式上线时，使用 HTTPS，并把前端静态入口、`/join/{event}` 和 Rust API 放在同一个源。
+```sh
+cd frontend
+npm install
+npm run dev        # http://127.0.0.1:5173，/api 代理到 SURVEY_BACKEND（默认 http://127.0.0.1:8080）
+npm run build      # 先做类型检查，再输出到 dist/
+npm run preview    # 预览构建产物（端口 4173）
+```
 
-投屏可用右上角按钮进入全屏，需要在地址后加 `?host=1` 才显示这个按钮。真实排名来自 Rust。演示模式下，票数相同的词保持原有排位。投屏会遵循系统的“减少动态效果”设置。
+开发服务器和预览服务器都支持 `/admin`、`/join/<id>` 这类地址，与生产环境的 Caddy 规则一致。可用 `FRONTEND_HOST`、`FRONTEND_PORT` 修改监听地址和端口。
+
+## 目录
+
+```
+src/
+├── lib/            API 客户端、类型、useBoards（SSE 加刷新合并）
+├── components/     Stage（投屏外壳）、Field（效果宿主）、Brand
+├── effects/        投屏效果，每个效果一个目录
+│   ├── types.ts    FieldEffect / EffectDefinition 接口
+│   ├── registry.ts 效果注册表
+│   └── blocks/     默认效果：透视方块
+├── pages/          三个页面
+└── styles/         全局样式和页面样式
+```
+
+## 新增一种投屏效果
+
+1. 新建 `src/effects/<名称>/index.ts`，导出一个 `EffectDefinition`：
+
+   ```ts
+   export const myEffect: EffectDefinition = {
+     id: 'my-effect',
+     name: 'My effect',
+     mount(container) {
+       // 在 container 里自由使用 DOM、Canvas 或 WebGL
+       return {
+         render(snapshot) { /* snapshot.keywords 已按票数降序排列 */ },
+         destroy() { /* 停止动画，释放资源 */ },
+       };
+     },
+   };
+   ```
+2. 在 `src/effects/registry.ts` 的 `effects` 数组里加入它。
+3. 管理端的 “Effect” 下拉框会自动列出新效果，投屏地址也会带上 `&effect=my-effect`。
+
+效果只负责字段区域内的渲染。题目、票数、词表、状态栏由 `Stage` 统一渲染。发布新一轮题目时，`Field` 会销毁旧效果实例并重新挂载。效果的样式写在自己目录下，并用效果的根类名限定作用范围。

@@ -1,0 +1,85 @@
+/* Projector layout and the stage shell around each field effect. */
+.projector { max-width: 1720px; margin: auto; padding: clamp(16px, 3.6vw, 58px); }
+.projector-notice { max-width: 520px; margin: 12vh auto; text-align: center; color: var(--muted); }
+.projector-notice h1 { color: var(--light); font-size: clamp(1.6rem, 3vw, 2.4rem); margin-bottom: 14px; }
+.projector-notice a { color: var(--yellow); }
+
+.boards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(12px, 2vw, 24px); }
+.boards:has(> .stage:only-child) { grid-template-columns: minmax(0, 1fr); }
+:fullscreen { background: #1a1a24; }
+.boards:fullscreen { padding: 2vw; align-items: stretch; }
+
+.stage {
+  --frame: clamp(12px, 1.55vw, 24px);
+  --inset: clamp(18px, 2.45vw, 38px);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid #3c3c48;
+  border-radius: 21px;
+  background: linear-gradient(155deg, #292932 0%, #202029 40%, #1c1c25 100%);
+  box-shadow: 0 19px 42px #08080e55, inset 0 1px #f6f6fa0d;
+  overflow: hidden;
+}
+.stage-head {
+  display: grid;
+  grid-template-rows: minmax(min-content, 1fr) auto;
+  align-items: end;
+  justify-items: start;
+  gap: 13px;
+  min-height: 150px;
+  padding: 29px var(--inset) 20px;
+}
+.stage-head h1 {
+  position: relative;
+  max-width: 23ch;
+  font-size: clamp(1.45rem, 2.45vw, 2.85rem);
+  font-weight: 640;
+  line-height: 1.08;
+  letter-spacing: -.044em;
+  text-wrap: balance;
+}
+.stage-head h1::before {
+  content: "";
+  position: absolute;
+  top: -15px;
+  width: 31px;
+  height: 2px;
+  background: var(--yellow);
+}
+.stage-totals { margin: 0; color: #d4d4dc; font-size: .85rem; line-height: 1.25; font-variant-numeric: tabular-nums; }
+
+.field {
+  position: relative;
+  height: clamp(420px, 61vh, 720px);
+  margin: 0 var(--frame) var(--frame);
+  overflow: hidden;
+  isolation: isolate;
+  background: #08080b;
+  border: 1px solid #43434f;
+  border-radius: 11px;
+  box-shadow: inset 0 0 26px #0009;
+}
+.field-layer { position: absolute; inset: 0; }
+.empty { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; color: #9292a0; font-size: .88rem; pointer-events: none; }
+.empty p { margin: 0; }
+
+.response-list { margin-inline: var(--frame); padding: 0 6px var(--frame); }
+.response-list summary { cursor: pointer; font-size: .88rem; color: #c4c4cd; padding-block: 3px; }
+.response-list ul { padding: 0; margin: 8px 0 0; list-style: none; max-height: 210px; overflow-y: auto; }
+.response-list li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; }
+.response-list li + li { border-top: 1px solid var(--line); }
+.response-list li span { overflow-wrap: anywhere; }
+.stage-foot { display: flex; justify-content: space-between; gap: 12px; padding: 0 var(--inset) var(--frame); color: #e5e5ed; }
+
+.boards:fullscreen .stage { display: flex; flex-direction: column; }
+.boards:fullscreen .field { height: auto; flex: 1; }
+
+@media (max-width: 660px) {
+  .boards { grid-template-columns: minmax(0, 1fr); }
+  .stage { border-radius: 15px; }
+  .stage-head { min-height: 121px; padding-top: 27px; }
+}
+@media (min-width: 661px) { .stage-head { height: clamp(158px, 13.5vw, 195px); } }
+@media (max-width: 450px) { .field { height: 370px; } }

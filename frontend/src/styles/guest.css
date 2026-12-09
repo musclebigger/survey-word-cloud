@@ -1,0 +1,7 @@
+.guest { display: grid; place-items: start center; min-height: 100vh; padding: 15vh 16px 30px; }
+.guest-wrap { width: min(480px, 100%); }
+.guest h1 { margin-top: 24px; line-height: 1.06; }
+.guest-note { color: var(--muted); }
+.guest-questions { display: grid; gap: 16px; margin-top: 24px; }
+.guest-questions form button { margin-top: 15px; }
+.guest-questions p { margin-bottom: 0; }

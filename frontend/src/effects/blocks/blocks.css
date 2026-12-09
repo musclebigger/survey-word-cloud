@@ -1,0 +1,62 @@
+/* Perspective blocks effect. Everything here is scoped to elements the effect creates. */
+.fx-blocks {
+  position: absolute;
+  inset: 22px 9%;
+  transform: perspective(1600px) rotateY(-9deg) rotateZ(-7deg);
+}
+.fx-blocks .word-block {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--width);
+  transform: translate(-50%, -50%);
+  transition: left 650ms cubic-bezier(.19,.9,.24,1), top 650ms cubic-bezier(.19,.9,.24,1);
+  text-align: center;
+  color: color-mix(in srgb, #f6f6fa var(--tone), #8b8b99);
+}
+.fx-blocks .word-block.rising { z-index: 2; }
+.fx-blocks .word-block.leader { color: var(--yellow); }
+.fx-blocks .word-ink {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: .4em;
+  max-width: 100%;
+}
+.fx-blocks .word-label {
+  min-width: 0;
+  font-size: clamp(.8rem, calc(4.6vw * var(--size)), 4.25rem);
+  font-weight: 750;
+  letter-spacing: -.045em;
+  line-height: 1.08;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.fx-blocks .word-votes {
+  flex: 0 0 auto;
+  font: 650 clamp(.7rem, 1.2vw, 1rem) "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.perspective-type {
+  position: absolute;
+  inset: -15% -50%;
+  color: #f6f6fa25;
+  font-size: clamp(1rem, 2.3vw, 2.2rem);
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: pre;
+  transform: perspective(920px) rotateX(24deg) rotateY(-9deg) rotateZ(-7deg);
+  mask-image: radial-gradient(ellipse, #000, transparent 76%);
+  pointer-events: none;
+}
+.perspective-type div:nth-child(even) { translate: -3ch; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .perspective-type div { animation: type-drift 8s ease-in-out infinite alternate; }
+  .perspective-type div:nth-child(even) { animation-direction: alternate-reverse; }
+}
+@keyframes type-drift { from { transform: translateX(-1.8ch); } to { transform: translateX(1.8ch); } }
+
+@media (max-width: 450px) { .fx-blocks { right: 9%; } }

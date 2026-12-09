@@ -5,15 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>Submit a word · Word Rise</title>
-  <link rel="stylesheet" href="/style.css">
-  <script defer src="/guest.js"></script>
+  <link rel="icon" href="data:,">
 </head>
-<body class="guest">
-  <section class="controls">
-    <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Word Rise</div>
-    <h1 id="guest-question">Joining…</h1>
-    <p id="guest-note" role="status"></p>
-    <div id="guest-questions"></div>
-  </section>
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/pages/guest/main.tsx"></script>
 </body>
 </html>

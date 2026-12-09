@@ -12,7 +12,8 @@
 .recent button:hover { border-color: #c4c4cd60; }
 .recent small { color: var(--muted); font-family: ui-monospace, monospace; font-size: .72rem; }
 
-.admin-main { display: block; max-width: 1400px; }
+.admin-main { max-width: 1400px; margin: auto; padding: clamp(16px, 3.6vw, 58px); }
+#join-qr { width: 100%; max-width: 205px; height: auto; background: white; border-radius: 5px; }
 .admin-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
 .admin-head h1 { font-size: clamp(1.6rem, 3vw, 2.6rem); }
 .eyebrow { margin: 0 0 6px; color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; }
@@ -54,3 +55,6 @@
 .danger-zone { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
 .danger { background: transparent; border: 1px solid #ff6b6b80; color: #ff8a8a; }
 .danger:hover { background: #ff6b6b1a; }
+.effect-picker { display: flex; align-items: center; gap: 8px; }
+.effect-picker select { width: auto; padding: 8px 9px; }
+.effect-picker label { color: var(--muted); font-size: .82rem; white-space: nowrap; }

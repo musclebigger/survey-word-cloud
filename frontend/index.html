@@ -4,45 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>Word Rise</title><link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css">
-  <script defer src="./stage.js"></script>
-  <script defer src="./app.js"></script>
+  <title>Word Rise</title>
+  <link rel="icon" href="data:,">
 </head>
 <body>
-  <header class="top" id="host-header" hidden>
-    <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Word Rise</div>
-    <div class="top-actions">
-      <button id="fullscreen" class="icon-button" aria-label="Full screen" title="Full screen">⛶</button>
-    </div>
-  </header>
-  <main id="workspace">
-    <div id="boards">
-    <section class="stage">
-      <div class="stage-head">
-        <h1 data-stage="question">Why One Agent Is Not Always Enough?</h1>
-        <p class="stage-totals" data-stage="totals">0 responses</p>
-      </div>
-      <div data-stage="field" class="field">
-        <div data-stage="blocks" role="list" aria-label="Word ranking"></div>
-        <div data-stage="empty" class="empty"><p>Waiting for the first word</p></div>
-      </div>
-      <details class="response-list" data-stage="responses" hidden><summary>All submitted words</summary><ul></ul></details>
-      <footer class="stage-foot"><span data-stage="stage-status" role="status"></span></footer>
-    </section>
-    <section class="stage">
-      <div class="stage-head">
-        <h1 data-stage="question">Why Build Your Own Agent?</h1>
-        <p class="stage-totals" data-stage="totals">0 responses</p>
-      </div>
-      <div data-stage="field" class="field">
-        <div data-stage="blocks" role="list" aria-label="Word ranking"></div>
-        <div data-stage="empty" class="empty"><p>Waiting for the first word</p></div>
-      </div>
-      <details class="response-list" data-stage="responses" hidden><summary>All submitted words</summary><ul></ul></details>
-      <footer class="stage-foot"><span data-stage="stage-status" role="status"></span></footer>
-    </section>
-    </div>
-  </main>
+  <div id="root"></div>
+  <script type="module" src="/src/pages/projector/main.tsx"></script>
 </body>
 </html>
