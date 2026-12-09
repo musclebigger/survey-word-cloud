@@ -54,7 +54,14 @@ function snapshotOf(labels: readonly string[], counts: readonly number[]): Effec
   return { submission_count: total, items };
 }
 
-export function EffectPreview({ effect, sample }: { effect: EffectDefinition; sample: PreviewSample }) {
+interface Props {
+  effect: EffectDefinition;
+  sample: PreviewSample;
+  /** Static previews (thumbnails) show one frame and run no timer. */
+  animated?: boolean;
+}
+
+export function EffectPreview({ effect, sample, animated = true }: Props) {
   const labels = sampleLabels(sample);
   const labelKey = labels.join('\n');
   const [counts, setCounts] = useState(() => initialCounts(labels.length));
@@ -64,10 +71,10 @@ export function EffectPreview({ effect, sample }: { effect: EffectDefinition; sa
   useEffect(() => { setCounts(initialCounts(labels.length)); }, [labelKey, labels.length]);
 
   useEffect(() => {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!animated || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const timer = window.setInterval(() => setCounts(vote), TICK_MS);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [animated]);
 
   useEffect(() => {
     const element = box.current;

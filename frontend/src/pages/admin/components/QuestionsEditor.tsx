@@ -1,5 +1,5 @@
 import type { QuestionInput, QuestionType } from '../../../lib/types';
-import { EffectPicker } from './EffectPicker';
+import { EffectSelector } from './EffectSelector';
 import { QUESTION_TYPE_LABELS } from './labels';
 import { blankQuestion, hasEditableOptions, MAX_OPTIONS, MAX_QUESTIONS, MIN_OPTIONS, QUESTION_TYPES, withType } from './questions';
 
@@ -40,8 +40,8 @@ export function QuestionsEditor({ value, onChange }: Props) {
           {hasEditableOptions(question.type) && (
             <OptionsEditor options={question.options} onChange={(options) => update(index, { ...question, options })} />
           )}
-          <p className="field-label">Effect on the screen</p>
-          <EffectPicker
+          <EffectSelector
+            label={`Question ${index + 1}`}
             value={question.effect_id}
             sample={question}
             onChange={(effect_id) => update(index, { ...question, effect_id })}
