@@ -1,5 +1,4 @@
-import type { EffectDefinition, FieldEffect } from '../types';
-import type { BoardSnapshot } from '../../lib/types';
+import type { EffectItem, EffectRenderer, EffectSnapshot, FieldEffect } from '../types';
 import './blocks.css';
 
 /** [x %, y %, width %, intensity] for ranks 1–6. */
@@ -31,11 +30,11 @@ function mount(container: HTMLElement): FieldEffect {
   container.append(texture, blocks);
 
   const views = new Map<string, WordView>();
-  let ranking: BoardSnapshot['keywords'] = [];
+  let ranking: readonly EffectItem[] = [];
   let previousTexture = '';
 
-  function render(snapshot: BoardSnapshot) {
-    const phrase = snapshot.keywords.slice(0, 4).map(({ word }) => word).join('   ');
+  function render(snapshot: EffectSnapshot) {
+    const phrase = snapshot.items.filter((item) => item.count > 0).slice(0, 4).map((item) => item.label).join('   ');
     if (phrase !== previousTexture) {
       previousTexture = phrase;
       texture.replaceChildren(...(phrase ? Array.from({ length: 17 }, () => {
@@ -45,27 +44,27 @@ function mount(container: HTMLElement): FieldEffect {
       }) : []));
     }
 
-    const previousRanks = new Map(ranking.map((entry, index) => [entry.word, index]));
-    ranking = snapshot.keywords.slice(0, SLOTS.length);
-    const active = new Set(ranking.map((entry) => entry.word));
-    for (const [word, view] of views) {
-      if (active.has(word)) continue;
+    const previousRanks = new Map(ranking.map((entry, index) => [entry.key, index]));
+    ranking = snapshot.items.filter((item) => item.count > 0).slice(0, SLOTS.length);
+    const active = new Set(ranking.map((entry) => entry.key));
+    for (const [key, view] of views) {
+      if (active.has(key)) continue;
       view.motion?.cancel();
       view.element.remove();
-      views.delete(word);
+      views.delete(key);
     }
 
     const additions: WordView[] = [];
     ranking.forEach((entry, index) => {
-      let view = views.get(entry.word);
+      let view = views.get(entry.key);
       if (!view) {
         const element = document.createElement('div');
         element.className = 'word-block';
         element.setAttribute('role', 'listitem');
         const label = document.createElement('span');
         label.className = 'word-label';
-        label.textContent = entry.word;
-        label.title = entry.word;
+        label.textContent = entry.label;
+        label.title = entry.label;
         const votes = document.createElement('span');
         votes.className = 'word-votes';
         const ink = document.createElement('span');
@@ -74,11 +73,11 @@ function mount(container: HTMLElement): FieldEffect {
         element.append(ink);
         blocks.append(element);
         view = { element, ink, votes };
-        views.set(entry.word, view);
+        views.set(entry.key, view);
         additions.push(view);
       }
       view.votes.textContent = String(entry.count);
-      view.element.setAttribute('aria-label', `Rank ${index + 1}, ${entry.word}, ${entry.count} submissions`);
+      view.element.setAttribute('aria-label', `Rank ${index + 1}, ${entry.label}, ${entry.count} answers`);
       view.element.classList.toggle('leader', index === 0);
       const [x, y, width, intensity] = SLOTS[index];
       const size = Math.max(0.56, Math.sqrt(entry.count / ranking[0].count));
@@ -89,7 +88,7 @@ function mount(container: HTMLElement): FieldEffect {
       style.setProperty('--size', String(size * intensity));
       style.setProperty('--tone', 100 * intensity + '%');
 
-      const oldRank = previousRanks.get(entry.word);
+      const oldRank = previousRanks.get(entry.key);
       if (oldRank === undefined || oldRank === index || reduceMotion.matches) return;
       const rising = oldRank > index;
       const current = view;
@@ -122,9 +121,4 @@ function mount(container: HTMLElement): FieldEffect {
   };
 }
 
-export const blocksEffect: EffectDefinition = {
-  id: 'blocks',
-  name: 'Perspective blocks',
-  description: 'Top six words as tilted blocks; the leader is highlighted and rank changes animate.',
-  mount,
-};
+export const blocksEffect: EffectRenderer = { id: 'blocks', mount };

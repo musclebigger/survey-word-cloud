@@ -1,88 +1,47 @@
-import { useCallback, useEffect, useState, type SubmitEvent } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Brand } from '../../components/Brand';
-import { ApiError, guestApi } from '../../lib/api';
-import type { GuestQuestion } from '../../lib/types';
+import { guestApi } from '../../lib/api';
+import type { GuestBoard } from '../../lib/types';
+import { lastSegment } from '../../lib/urls';
+import { QuestionCard } from './QuestionCard';
 
-const eventId = decodeURIComponent(location.pathname.split('/').at(-1) ?? '');
+const boardId = lastSegment();
+const POLL_MS = 3000;
 
 export function Guest() {
-  const [questions, setQuestions] = useState<GuestQuestion[] | null>(null);
+  const [board, setBoard] = useState<GuestBoard | null>(null);
   const [fatal, setFatal] = useState('');
 
   const refresh = useCallback(async () => {
-    setQuestions(await guestApi.questions(eventId));
+    setBoard(await guestApi.board(boardId));
   }, []);
 
   useEffect(() => {
     let timer: number | undefined;
-    (async () => {
-      try {
-        await guestApi.join(eventId);
-        await refresh();
-        timer = window.setInterval(() => { refresh().catch(() => {}); }, 3000);
-      } catch {
-        setFatal('Check the invite link and try again.');
-      }
-    })();
+    guestApi.join(boardId)
+      .then((joined) => {
+        setBoard(joined);
+        timer = window.setInterval(() => { refresh().catch(() => {}); }, POLL_MS);
+      })
+      .catch(() => setFatal('Check the invite link and try again.'));
     return () => window.clearInterval(timer);
   }, [refresh]);
 
-  const heading = fatal ? 'Could not join' : questions === null ? 'Joining…' : questions.length ? 'Share your thoughts' : 'Waiting for questions';
+  useEffect(() => { if (board) document.title = board.title + ' · Word Rise'; }, [board]);
 
   return (
     <div className="guest-wrap">
       <Brand />
-      <h1>{heading}</h1>
+      <h1>{fatal ? 'Could not join' : board?.title ?? 'Joining…'}</h1>
       {fatal && <p className="guest-note" role="status">{fatal}</p>}
-      <div className="guest-questions">
-        {questions?.map((question) => (
-          <QuestionCard key={question.id} question={question} onSubmitted={refresh} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function QuestionCard({ question, onSubmitted }: { question: GuestQuestion; onSubmitted: () => Promise<void> }) {
-  const [value, setValue] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
-  // The server is the source of truth: if the host clears votes, `submitted` turns false again.
-  const showForm = !question.submitted && question.is_open;
-  const status = question.submitted ? '✓ Submitted' : !question.is_open ? 'Collection has closed.' : message;
-
-  async function submit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const keyword = value.trim();
-    if (!keyword) return;
-    setBusy(true);
-    setMessage('');
-    try {
-      await guestApi.submit(eventId, question.id, keyword);
-      setValue('');
-    } catch (error) {
-      if (!(error instanceof ApiError && error.code === 'already_submitted')) {
-        setMessage(error instanceof ApiError ? error.message : 'Connection interrupted. Try again.');
-      }
-    } finally {
-      setBusy(false);
-      onSubmitted().catch(() => {});
-    }
-  }
-
-  return (
-    <section className="controls">
-      <h2>{question.prompt}</h2>
-      {status && <p role="status">{status}</p>}
-      {showForm && (
-        <form onSubmit={submit} aria-label={question.prompt}>
-          <label>
-            Your answer, in a few words
-            <input value={value} onChange={(event) => setValue(event.target.value)} maxLength={40} required />
-          </label>
-          <button className="primary" disabled={busy}>Submit</button>
-        </form>
+      {board?.status === 'draft' && <p className="guest-note" role="status">This board has not started yet. It will open here automatically.</p>}
+      {board && board.status !== 'draft' && (
+        <div className="guest-questions">
+          {board.questions.map((question) => (
+            <QuestionCard key={question.id} boardId={board.id} open={board.status === 'open'} question={question} onAnswered={refresh} />
+          ))}
+        </div>
       )}
-    </section>
+    </div>
   );
 }

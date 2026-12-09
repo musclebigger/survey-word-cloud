@@ -1,8 +1,10 @@
-/* Projector layout and the stage shell around each field effect. */
-.projector { max-width: 1720px; margin: auto; padding: clamp(16px, 3.6vw, 58px); }
-.projector-notice { max-width: 520px; margin: 12vh auto; text-align: center; color: var(--muted); }
-.projector-notice h1 { color: var(--light); font-size: clamp(1.6rem, 3vw, 2.4rem); margin-bottom: 14px; }
-.projector-notice a { color: var(--yellow); }
+/* Projector screen and the stage shell around each field effect. */
+.screen { position: relative; max-width: 1720px; margin: auto; padding: clamp(16px, 3.6vw, 58px); }
+.screen .fullscreen { position: absolute; top: 8px; right: 8px; opacity: .25; transition: opacity 200ms; }
+.screen .fullscreen:hover, .screen .fullscreen:focus-visible { opacity: 1; }
+.screen-notice { max-width: 520px; margin: 12vh auto; text-align: center; color: var(--muted); }
+.screen-notice h1 { color: var(--light); font-size: clamp(1.6rem, 3vw, 2.4rem); margin-bottom: 14px; }
+.screen-notice a { color: var(--yellow); }
 
 .boards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(12px, 2vw, 24px); }
 .boards:has(> .stage:only-child) { grid-template-columns: minmax(0, 1fr); }

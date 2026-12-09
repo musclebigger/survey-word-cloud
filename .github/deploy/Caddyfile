@@ -26,9 +26,14 @@
 		encode zstd gzip
 		header Cache-Control no-cache
 
-		@join path_regexp ^/join/[0-9a-fA-F-]{36}$
+		# Page routing; keep in sync with frontend/src/lib/urls.ts and vite.config.ts.
+		redir / /admin 302
+		@join path_regexp ^/join/[0-9a-fA-F-]{36}/?$
 		rewrite @join /guest.html
-		rewrite /admin /admin.html
+		@screen path_regexp ^/screen/[0-9a-fA-F-]{36}/?$
+		rewrite @screen /screen.html
+		@admin path /admin /admin/*
+		rewrite @admin /admin.html
 
 		file_server
 	}

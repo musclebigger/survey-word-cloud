@@ -1,14 +1,16 @@
-import type { EffectDefinition } from './types';
+import type { EffectRenderer } from './types';
+import { barsEffect } from './bars';
 import { blocksEffect } from './blocks';
 
 /**
- * All available field effects. To add one: create `effects/<name>/index.ts` exporting an
- * EffectDefinition, then list it here. The first entry is the default.
+ * Renderers by effect id. To add an effect: add it to the backend catalog
+ * (backend/src/domain/effect.rs), create `effects/<id>/index.ts` exporting an EffectRenderer,
+ * and list it here.
  */
-export const effects: readonly EffectDefinition[] = [blocksEffect];
+const renderers: ReadonlyMap<string, EffectRenderer> = new Map(
+  [blocksEffect, barsEffect].map((renderer) => [renderer.id, renderer]),
+);
 
-export const defaultEffect = effects[0];
-
-export function getEffect(id: string | null | undefined): EffectDefinition {
-  return effects.find((effect) => effect.id === id) ?? defaultEffect;
+export function getRenderer(effectId: string): EffectRenderer | undefined {
+  return renderers.get(effectId);
 }
