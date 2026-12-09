@@ -2,7 +2,7 @@ import { useState, type SubmitEvent } from 'react';
 import { hostApi } from '../../lib/api';
 import type { QuestionInput } from '../../lib/types';
 import { urls } from '../../lib/urls';
-import { blankQuestion, cleaned } from './components/questions';
+import { blankQuestion, cleaned, publishProblem } from './components/questions';
 import { QuestionsEditor } from './components/QuestionsEditor';
 import { Link, navigate } from './router';
 import { useAction } from './session';
@@ -15,8 +15,9 @@ export function NewBoardPage({ eventId }: { eventId: string }) {
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (questions.some((question) => !question.effect_id)) {
-      create.setNote('Choose an effect for every question.');
+    const problem = publishProblem(questions);
+    if (problem) {
+      create.setNote(problem);
       return;
     }
     create.run(async () => {

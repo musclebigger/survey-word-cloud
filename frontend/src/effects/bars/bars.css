@@ -36,10 +36,15 @@
 .fx-bars .bar-label {
   position: relative;
   padding-inline: clamp(12px, 1.5vw, 22px);
+  /* Long answers wrap to two lines before being cut. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: clamp(1rem, 2vw, 2rem);
+  overflow-wrap: anywhere;
+  font-size: clamp(.95rem, 1.7vw, 1.8rem);
+  line-height: 1.15;
   font-weight: 700;
   letter-spacing: -.03em;
   color: #e5e5ed;

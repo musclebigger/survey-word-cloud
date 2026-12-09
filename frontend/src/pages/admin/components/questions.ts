@@ -1,8 +1,10 @@
 import type { Question, QuestionInput, QuestionType } from '../../../lib/types';
 
+/** Limits mirror the backend (domain::question, domain::board); the server enforces them. */
 export const MIN_OPTIONS = 2;
 export const MAX_OPTIONS = 10;
-/** Mirrors the backend limit (domain::board::MAX_QUESTIONS); the server enforces it. */
+export const MAX_PROMPT = 300;
+export const MAX_OPTION = 200;
 export const MAX_QUESTIONS = 4;
 
 export const QUESTION_TYPES: readonly QuestionType[] = ['open_text', 'single_choice', 'multiple_choice', 'true_false'];
@@ -39,4 +41,20 @@ export function cleaned(questions: readonly QuestionInput[]): QuestionInput[] {
     options: question.options.map((option) => option.trim()),
     effect_id: question.effect_id,
   }));
+}
+
+const tooLong = (value: string, max: number) => [...value.trim()].length > max;
+
+/**
+ * The first reason the questions cannot be published yet, checked before calling the API so the
+ * host sees it next to the form. Inputs never truncate text silently; over-long text is reported.
+ */
+export function publishProblem(questions: readonly QuestionInput[]): string | null {
+  for (const [index, question] of questions.entries()) {
+    const name = `Question ${index + 1}`;
+    if (tooLong(question.prompt, MAX_PROMPT)) return `${name} is longer than ${MAX_PROMPT} characters.`;
+    if (question.options.some((option) => tooLong(option, MAX_OPTION))) return `${name} has an option longer than ${MAX_OPTION} characters.`;
+    if (!question.effect_id) return `Choose an effect for ${name.toLowerCase()}.`;
+  }
+  return null;
 }

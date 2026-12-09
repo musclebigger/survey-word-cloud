@@ -35,12 +35,10 @@ export function Field({ effectId, snapshot, resetKey }: FieldProps) {
     instance.current?.render(snapshot);
   }, [snapshot]);
 
-  const empty = snapshot.submission_count === 0;
   return (
     <div className="field" data-effect={effectId}>
       <div className="field-layer" ref={container} />
       {!renderer && <div className="empty"><p>Effect “{effectId}” is not available in this version of the screen.</p></div>}
-      {renderer && empty && <div className="empty"><p>Waiting for the first answer</p></div>}
     </div>
   );
 }

@@ -20,7 +20,7 @@ const MESSAGES: Record<string, string> = {
   invalid_title: 'The title needs 1–120 characters.',
   invalid_name: 'The name needs 1–120 characters.',
   invalid_prompt: 'Each question needs 1–300 characters.',
-  invalid_option: 'Each option needs 1–80 characters.',
+  invalid_option: 'Each option needs 1–200 characters.',
   invalid_option_count: 'Choice questions need 2–10 options.',
   duplicate_option: 'Options must be different from each other.',
   options_not_allowed: 'This question type does not take options.',

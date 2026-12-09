@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
 pub const MAX_PROMPT: usize = 300;
-pub const MAX_OPTION: usize = 80;
+pub const MAX_OPTION: usize = 200;
 pub const MIN_OPTIONS: usize = 2;
 pub const MAX_OPTIONS: usize = 10;
 pub const MAX_EFFECT_ID: usize = 64;
@@ -207,6 +207,17 @@ mod tests {
         );
         assert_eq!(
             input(QuestionType::SingleChoice, &["A", " "]).validate(),
+            Err(Error::Invalid("invalid_option"))
+        );
+        let longest = "x".repeat(MAX_OPTION);
+        assert!(
+            input(QuestionType::SingleChoice, &["A", &longest])
+                .validate()
+                .is_ok()
+        );
+        let too_long = "x".repeat(MAX_OPTION + 1);
+        assert_eq!(
+            input(QuestionType::SingleChoice, &["A", &too_long]).validate(),
             Err(Error::Invalid("invalid_option"))
         );
     }

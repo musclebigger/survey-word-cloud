@@ -1,7 +1,7 @@
 import type { QuestionInput, QuestionType } from '../../../lib/types';
 import { EffectSelector } from './EffectSelector';
 import { QUESTION_TYPE_LABELS } from './labels';
-import { blankQuestion, hasEditableOptions, MAX_OPTIONS, MAX_QUESTIONS, MIN_OPTIONS, QUESTION_TYPES, withType } from './questions';
+import { blankQuestion, hasEditableOptions, MAX_OPTION, MAX_OPTIONS, MAX_PROMPT, MAX_QUESTIONS, MIN_OPTIONS, QUESTION_TYPES, withType } from './questions';
 
 interface Props {
   value: QuestionInput[];
@@ -31,11 +31,12 @@ export function QuestionsEditor({ value, onChange }: Props) {
           <input
             aria-label={`Question ${index + 1} prompt`}
             placeholder="Question"
-            maxLength={300}
             required
             value={question.prompt}
+            aria-invalid={length(question.prompt) > MAX_PROMPT}
             onChange={(event) => update(index, { ...question, prompt: event.target.value })}
           />
+          <LengthWarning value={question.prompt} max={MAX_PROMPT} />
           {question.type === 'true_false' && <p className="hint">Participants choose True or False.</p>}
           {hasEditableOptions(question.type) && (
             <OptionsEditor options={question.options} onChange={(options) => update(index, { ...question, options })} />
@@ -64,13 +65,14 @@ function OptionsEditor({ options, onChange }: { options: string[]; onChange: (op
           <input
             aria-label={`Option ${index + 1}`}
             placeholder={`Option ${index + 1}`}
-            maxLength={80}
             required
             value={option}
+            aria-invalid={length(option) > MAX_OPTION}
             onChange={(event) => onChange(options.map((old, i) => (i === index ? event.target.value : old)))}
           />
           <button type="button" className="quiet" aria-label={`Remove option ${index + 1}`}
             disabled={options.length <= MIN_OPTIONS} onClick={() => onChange(options.filter((_, i) => i !== index))}>×</button>
+          <LengthWarning value={option} max={MAX_OPTION} />
         </div>
       ))}
       <button type="button" className="quiet small" disabled={options.length >= MAX_OPTIONS} onClick={() => onChange([...options, ''])}>
@@ -78,4 +80,13 @@ function OptionsEditor({ options, onChange }: { options: string[]; onChange: (op
       </button>
     </div>
   );
+}
+
+const length = (value: string) => [...value.trim()].length;
+
+/** Shown instead of silently truncating: the host sees how much to shorten. */
+function LengthWarning({ value, max }: { value: string; max: number }) {
+  const count = length(value);
+  if (count <= max) return null;
+  return <p className="length-warning" role="alert">Too long: {count}/{max} characters.</p>;
 }

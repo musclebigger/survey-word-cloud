@@ -4,7 +4,7 @@ import type { BoardDetail, QuestionInput, QuestionResults } from '../../lib/type
 import { urls } from '../../lib/urls';
 import { exportResultsCsv } from './components/csv';
 import { InvitePanel } from './components/InvitePanel';
-import { cleaned, toInputs } from './components/questions';
+import { cleaned, publishProblem, toInputs } from './components/questions';
 import { QuestionsEditor } from './components/QuestionsEditor';
 import { ResultsList } from './components/ResultsList';
 import { StatusBadge } from './components/StatusBadge';
@@ -111,7 +111,8 @@ function QuestionsPanel({ board, refresh }: { board: BoardDetail; refresh: () =>
   }, [board.version, board.questions, baseVersion, changed]);
 
   const publish = () => action.run(async () => {
-    if (draft.some((question) => !question.effect_id)) return 'Choose an effect for every question.';
+    const problem = publishProblem(draft);
+    if (problem) return problem;
     const next = board.version + 1;
     if (!confirm(`Publish version ${next}? The screen and results start again from zero and participants answer the new questions. Answers to version ${board.version} stay stored.`)) return;
     const updated = await hostApi.publish(board.id, cleaned(draft));

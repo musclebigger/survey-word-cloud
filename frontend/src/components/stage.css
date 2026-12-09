@@ -23,7 +23,7 @@
 }
 .stage-head h1 {
   position: relative;
-  max-width: 23ch;
+  max-width: min(100%, 38ch);
   font-size: clamp(1.45rem, 2.45vw, 2.85rem);
   font-weight: 640;
   line-height: 1.08;
@@ -53,5 +53,6 @@
   .stage { border-radius: 15px; }
   .stage-head { min-height: 121px; padding-top: 27px; }
 }
-@media (min-width: 661px) { .stage-head { height: clamp(158px, 13.5vw, 195px); } }
+/* The head grows with long prompts instead of overflowing into the field. */
+@media (min-width: 661px) { .stage-head { min-height: clamp(158px, 13.5vw, 195px); } }
 @media (max-width: 450px) { .stage .field { height: 370px; } }

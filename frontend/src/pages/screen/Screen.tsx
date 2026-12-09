@@ -36,9 +36,10 @@ export function Screen() {
   if (!live.data) return <Notice title="Connecting…" />;
 
   const { board, results } = live.data;
-  const footer = live.status === 'reconnecting' ? 'Connection interrupted. Reconnecting…'
+  const boardStatus = live.status === 'reconnecting' ? 'Connection interrupted. Reconnecting…'
     : board.status === 'draft' ? 'Not collecting yet'
     : board.status === 'closed' ? 'Collection closed' : '';
+  const resultOf = (questionId: string) => results.find((result) => result.question_id === questionId) ?? EMPTY;
 
   return (
     <main className="screen">
@@ -52,9 +53,9 @@ export function Screen() {
             key={question.id}
             prompt={question.prompt}
             effectId={question.effect_id}
-            snapshot={results.find((result) => result.question_id === question.id) ?? EMPTY}
+            snapshot={resultOf(question.id)}
             resetKey={question.id}
-            status={footer}
+            status={boardStatus || (resultOf(question.id).submission_count === 0 ? 'Waiting for the first answer' : '')}
           />
         ))}
       </div>

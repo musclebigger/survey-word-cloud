@@ -86,6 +86,9 @@
 .question-row select { flex: 1; }
 .options-editor { display: grid; gap: 6px; padding-left: 12px; border-left: 2px solid var(--line); }
 .options-editor .quiet { justify-self: start; }
+.options-editor .input-row { flex-wrap: wrap; }
+.length-warning { flex-basis: 100%; margin: 4px 0 0; font-size: .8rem; color: #ff8a8a; }
+input[aria-invalid="true"] { border-color: #ff6b6b; }
 
 /* Board page */
 .admin-grid { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: 20px; align-items: start; }
