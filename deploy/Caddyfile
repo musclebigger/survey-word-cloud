@@ -1,0 +1,28 @@
+{$SURVEY_DOMAIN} {
+	root * /srv
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		-Server
+	}
+
+	# API and SSE go straight to Rust. No compression here so SSE events flush immediately.
+	handle /api/* {
+		reverse_proxy api:8080
+	}
+	handle /healthz {
+		reverse_proxy api:8080
+	}
+
+	handle {
+		encode zstd gzip
+		header Cache-Control no-cache
+
+		@join path_regexp ^/join/[0-9a-fA-F-]{36}$
+		rewrite @join /guest.html
+		rewrite /admin /admin.html
+
+		file_server
+	}
+}

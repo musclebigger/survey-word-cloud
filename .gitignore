@@ -1,0 +1,10 @@
+.toolchain/
+**/target/
+*.db
+*.db-shm
+*.db-wal
+.playwright-mcp/
+motion/node_modules/
+motion/out/
+deploy/.env
+deploy/*.tar

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Host console · Word Rise</title><link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./admin.css">
+  <script defer src="./vendor/qrcode.js"></script>
+  <script defer src="./admin.js"></script>
+</head>
+<body class="admin">
+  <header class="top">
+    <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Word Rise <span class="admin-tag">Host console</span></div>
+    <div class="top-actions">
+      <span class="mode" id="mode" hidden><i></i><span>Connecting</span></span>
+      <button class="quiet" id="switch-event" hidden>Switch event</button>
+    </div>
+  </header>
+
+  <!-- Sign in -->
+  <section class="admin-narrow" id="login-view" hidden>
+    <form class="controls" id="login-form">
+      <h2>Host sign in</h2>
+      <label for="password">Host password</label>
+      <input id="password" type="password" required autocomplete="current-password">
+      <p class="error" id="login-error" role="alert"></p>
+      <button class="primary">Sign in</button>
+    </form>
+  </section>
+
+  <!-- Pick or create event -->
+  <section class="admin-narrow" id="event-view" hidden>
+    <form class="controls" id="create-form">
+      <h2>New event</h2>
+      <label for="new-name">Event name</label>
+      <input id="new-name" maxlength="120" required placeholder="e.g. Agent workshop, 9 Dec">
+      <label for="new-q1">Question 1</label>
+      <input id="new-q1" maxlength="300" required value="Why One Agent Is Not Always Enough?">
+      <label for="new-q2">Question 2</label>
+      <input id="new-q2" maxlength="300" required value="Why Build Your Own Agent?">
+      <p class="error" id="create-error" role="alert"></p>
+      <button class="primary">Create and publish</button>
+    </form>
+    <form class="controls" id="open-form">
+      <h2>Open an existing event</h2>
+      <label for="open-id">Event ID</label>
+      <div class="input-row">
+        <input id="open-id" required spellcheck="false" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx">
+        <button class="outline">Open</button>
+      </div>
+      <p class="error" id="open-error" role="alert"></p>
+      <div id="recent-wrap" hidden>
+        <label>Recent on this browser</label>
+        <ul class="recent" id="recent"></ul>
+      </div>
+    </form>
+  </section>
+
+  <!-- Dashboard -->
+  <main class="admin-main" id="dashboard-view" hidden>
+    <div class="admin-head">
+      <div>
+        <p class="eyebrow">Event</p>
+        <h1 id="event-name">Event</h1>
+        <p class="event-id"><code id="event-id"></code></p>
+      </div>
+      <div class="admin-actions">
+        <a class="button outline" id="open-projector" target="_blank" rel="noopener">Open projector screen</a>
+        <button class="outline" id="export-csv">Export CSV</button>
+      </div>
+    </div>
+
+    <div class="admin-grid">
+      <aside class="admin-side">
+        <section class="controls">
+          <h2>Invite participants</h2>
+          <img id="join-qr" alt="QR code for the participant page">
+          <label for="join-url">Participant link</label>
+          <input id="join-url" readonly>
+          <div class="button-row">
+            <button class="outline" id="copy-link">Copy link</button>
+            <button class="outline" id="download-qr">Download QR</button>
+          </div>
+          <a id="open-guest" target="_blank" rel="noopener">Open participant page ↗</a>
+          <p id="invite-note" role="status"></p>
+        </section>
+
+        <form class="controls" id="questions-form">
+          <h2>Questions</h2>
+          <label for="q1">Question 1 <span class="badge" id="q1-state"></span></label>
+          <input id="q1" maxlength="300" required>
+          <label for="q2">Question 2 <span class="badge" id="q2-state"></span></label>
+          <input id="q2" maxlength="300" required>
+          <p class="hint">Publishing starts a fresh round: the board and counts reset. Earlier answers stay in the database.</p>
+          <div class="button-row">
+            <button class="primary" id="publish">Publish</button>
+            <button class="outline" type="button" id="stop">Stop collection</button>
+          </div>
+          <div class="danger-zone">
+            <button class="danger" type="button" id="clear-votes">Clear all votes</button>
+            <p class="hint">Deletes every answer in this event. Questions stay as they are, and participants can answer again.</p>
+          </div>
+          <p id="questions-note" role="status"></p>
+        </form>
+      </aside>
+
+      <section class="admin-stats">
+        <div class="tiles" id="tiles"></div>
+        <div class="stat-cards" id="stat-cards"></div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

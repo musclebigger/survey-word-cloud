@@ -1,0 +1,40 @@
+name: word-rise
+
+services:
+  api:
+    image: word-rise-api:${TAG:-latest}
+    build:
+      context: ../backend
+      dockerfile: deploy/Dockerfile
+    environment:
+      SURVEY_BIND: "0.0.0.0:8080"
+      SURVEY_DATABASE: /data/survey.db
+      SURVEY_HOST_PASSWORD: ${SURVEY_HOST_PASSWORD:?Set SURVEY_HOST_PASSWORD in deploy/.env}
+      SURVEY_PUBLIC_URL: ${SURVEY_PUBLIC_URL:-https://${SURVEY_DOMAIN}}
+      RUST_LOG: ${RUST_LOG:-info}
+    volumes:
+      - survey_data:/data
+    restart: unless-stopped
+
+  web:
+    image: word-rise-web:${TAG:-latest}
+    build:
+      context: ..
+      dockerfile: deploy/web.Dockerfile
+    environment:
+      SURVEY_DOMAIN: ${SURVEY_DOMAIN:?Set SURVEY_DOMAIN in deploy/.env}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  survey_data:
+  caddy_data:
+  caddy_config:
