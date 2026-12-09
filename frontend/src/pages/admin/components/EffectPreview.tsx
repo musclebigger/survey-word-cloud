@@ -90,7 +90,7 @@ export function EffectPreview({ effect, sample, animated = true }: Props) {
     <div className="effect-preview" ref={box} aria-hidden="true">
       {scale > 0 && (
         <div className="effect-preview-stage" style={{ width: STAGE.width, height: STAGE.height, transform: `scale(${scale})` }}>
-          <Field effectId={effect.id} snapshot={snapshot} resetKey={labelKey} />
+          <Field effectId={effect.id} snapshot={snapshot} resetKey={labelKey} still={!animated} />
         </div>
       )}
     </div>

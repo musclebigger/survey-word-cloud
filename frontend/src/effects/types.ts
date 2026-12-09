@@ -32,11 +32,19 @@ export interface FieldEffect {
   destroy(): void;
 }
 
+export interface MountOptions {
+  /**
+   * Render without idle or ambient animation (thumbnails). Effects should also stay still when
+   * the user prefers reduced motion. Effects that only animate on data changes may ignore it.
+   */
+  still: boolean;
+}
+
 export interface EffectDefinition {
   /** Stored per question; lowercase letters, digits, '-' and '_' (validated by the backend). */
   id: string;
   name: string;
   description: string;
   /** Create the effect inside `container` (absolutely positioned, fills the field). */
-  mount(container: HTMLElement): FieldEffect;
+  mount(container: HTMLElement, options: MountOptions): FieldEffect;
 }

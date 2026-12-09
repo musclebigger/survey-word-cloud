@@ -32,7 +32,8 @@ src/
 │   ├── types.ts      EffectDefinition / FieldEffect / EffectSnapshot 接口
 │   ├── registry.ts   全部可选效果
 │   ├── blocks/       3D 透视方块
-│   └── bars/         排名柱状图
+│   ├── bars/         排名柱状图
+│   └── bubbles/      气泡池（Canvas，自带简易物理模拟）
 ├── pages/
 │   ├── admin/        路由、会话（登录）、各页面、components/
 │   ├── guest/        参与者页面，按题型渲染输入
@@ -57,7 +58,7 @@ src/
      id: 'my-effect',            // 存在题目上；只能用小写字母、数字、- 和 _
      name: 'My effect',
      description: '一句话说明',
-     mount(container) {          // 在容器里自由使用 DOM、Canvas 或 WebGL
+     mount(container, { still }) { // 在容器里自由使用 DOM、Canvas 或 WebGL；still 为 true 时不播放空闲动画（缩略图）
        return {
          render(snapshot) { /* snapshot.items 已按票数降序排列 */ },
          destroy() { /* 停止动画，释放资源 */ },

@@ -8,10 +8,12 @@ interface FieldProps {
   snapshot: EffectSnapshot;
   /** Changing this remounts the effect from scratch (e.g. the questions were replaced). */
   resetKey: string;
+  /** Ask the effect not to run idle animation (thumbnails). */
+  still?: boolean;
 }
 
 /** Hosts one field effect: mounts its renderer imperatively and forwards every snapshot to it. */
-export function Field({ effectId, snapshot, resetKey }: FieldProps) {
+export function Field({ effectId, snapshot, resetKey, still = false }: FieldProps) {
   const container = useRef<HTMLDivElement>(null);
   const instance = useRef<FieldEffect | null>(null);
   const latest = useRef(snapshot);
@@ -21,7 +23,7 @@ export function Field({ effectId, snapshot, resetKey }: FieldProps) {
   useEffect(() => {
     const element = container.current;
     if (!element || !renderer) return;
-    const mounted = renderer.mount(element);
+    const mounted = renderer.mount(element, { still });
     instance.current = mounted;
     mounted.render(latest.current);
     return () => {
@@ -29,7 +31,7 @@ export function Field({ effectId, snapshot, resetKey }: FieldProps) {
       instance.current = null;
       element.replaceChildren();
     };
-  }, [renderer, resetKey]);
+  }, [renderer, resetKey, still]);
 
   useEffect(() => {
     instance.current?.render(snapshot);
