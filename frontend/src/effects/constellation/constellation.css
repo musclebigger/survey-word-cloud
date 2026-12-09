@@ -1,0 +1,2 @@
+/* Constellation effect: a single canvas filling the field. */
+.fx-constellation { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }

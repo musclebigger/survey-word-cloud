@@ -33,7 +33,8 @@ src/
 │   ├── registry.ts   全部可选效果
 │   ├── blocks/       3D 透视方块
 │   ├── bars/         排名柱状图
-│   └── bubbles/      气泡池（Canvas，自带简易物理模拟）
+│   ├── bubbles/      气泡池（Canvas，自带简易物理模拟）
+│   └── constellation/ 星座（Canvas，最小生成树连线）
 ├── pages/
 │   ├── admin/        路由、会话（登录）、各页面、components/
 │   ├── guest/        参与者页面，按题型渲染输入

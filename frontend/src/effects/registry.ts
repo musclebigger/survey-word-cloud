@@ -2,12 +2,13 @@ import type { EffectDefinition } from './types';
 import { barsEffect } from './bars';
 import { blocksEffect } from './blocks';
 import { bubblesEffect } from './bubbles';
+import { constellationEffect } from './constellation';
 
 /**
  * All effects the admin can bind to a question. To add one, create `effects/<id>/index.ts`
  * exporting an EffectDefinition and list it here; nothing else changes.
  */
-export const effects: readonly EffectDefinition[] = [blocksEffect, barsEffect, bubblesEffect];
+export const effects: readonly EffectDefinition[] = [blocksEffect, barsEffect, bubblesEffect, constellationEffect];
 
 const byId: ReadonlyMap<string, EffectDefinition> = new Map(effects.map((effect) => [effect.id, effect]));
 
