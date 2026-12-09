@@ -4,4 +4,4 @@
 !frontend/*.js
 !frontend/*.css
 !frontend/vendor/**
-!deploy/Caddyfile
+!.github/deploy/Caddyfile

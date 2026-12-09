@@ -1,15 +1,17 @@
 name: word-rise
 
+# CI deploys pre-built images from GHCR (IMAGE_PREFIX=ghcr.io/<owner>/word-rise, TAG=<commit sha>).
+# Locally, `docker compose -f .github/deploy/compose.yaml up -d --build` builds them from source instead.
 services:
   api:
-    image: word-rise-api:${TAG:-latest}
+    image: ${IMAGE_PREFIX:-word-rise}-api:${TAG:-latest}
     build:
-      context: ../backend
-      dockerfile: deploy/Dockerfile
+      context: ../../backend
+      dockerfile: ../.github/deploy/api.Dockerfile
     environment:
       SURVEY_BIND: "0.0.0.0:8080"
       SURVEY_DATABASE: /data/survey.db
-      SURVEY_HOST_PASSWORD: ${SURVEY_HOST_PASSWORD:?Set SURVEY_HOST_PASSWORD in deploy/.env}
+      SURVEY_HOST_PASSWORD: ${SURVEY_HOST_PASSWORD:?Set SURVEY_HOST_PASSWORD}
       SURVEY_PUBLIC_URL: ${SURVEY_PUBLIC_URL:-https://${SURVEY_DOMAIN}}
       RUST_LOG: ${RUST_LOG:-info}
     volumes:
@@ -17,12 +19,12 @@ services:
     restart: unless-stopped
 
   web:
-    image: word-rise-web:${TAG:-latest}
+    image: ${IMAGE_PREFIX:-word-rise}-web:${TAG:-latest}
     build:
-      context: ..
-      dockerfile: deploy/web.Dockerfile
+      context: ../..
+      dockerfile: .github/deploy/web.Dockerfile
     environment:
-      SURVEY_DOMAIN: ${SURVEY_DOMAIN:?Set SURVEY_DOMAIN in deploy/.env}
+      SURVEY_DOMAIN: ${SURVEY_DOMAIN:?Set SURVEY_DOMAIN}
     ports:
       - "${HTTP_PORT:-80}:80"
       - "${HTTPS_PORT:-443}:443"

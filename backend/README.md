@@ -33,7 +33,7 @@ cargo test --locked
 k6 run load/submit-burst.js
 ```
 
-前后端一起部署请看仓库根目录的 [deploy/README.md](../deploy/README.md)。使用 SQLite 在线备份功能备份持久卷内的数据库，并将备份保存到卷外。
+前后端一起部署请看仓库根目录的 [.github/deploy/README.md](../.github/deploy/README.md)。使用 SQLite 在线备份功能备份持久卷内的数据库，并将备份保存到卷外。
 
 ## 双题活动
 

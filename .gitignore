@@ -6,5 +6,4 @@
 .playwright-mcp/
 motion/node_modules/
 motion/out/
-deploy/.env
-deploy/*.tar
+.github/deploy/.env

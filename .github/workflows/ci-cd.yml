@@ -1,0 +1,148 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+      - name: cargo fmt
+        working-directory: backend
+        run: cargo fmt --all -- --check
+      - name: cargo test
+        working-directory: backend
+        run: cargo test --locked
+      - name: Frontend syntax check
+        run: for file in frontend/*.js frontend/server.mjs; do node --check "$file"; done
+      - name: Compose file is valid
+        env:
+          SURVEY_HOST_PASSWORD: ci-placeholder-password
+          SURVEY_DOMAIN: ":80"
+        run: docker compose -f .github/deploy/compose.yaml config --quiet
+
+  build:
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      prefix: ${{ steps.meta.outputs.prefix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: meta
+        run: echo "prefix=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/word-rise" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push api
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          file: .github/deploy/api.Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ steps.meta.outputs.prefix }}-api:${{ github.sha }}
+            ${{ steps.meta.outputs.prefix }}-api:latest
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,scope=api,mode=max
+      - name: Build and push web
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: .github/deploy/web.Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ steps.meta.outputs.prefix }}-web:${{ github.sha }}
+            ${{ steps.meta.outputs.prefix }}-web:latest
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,scope=web,mode=max
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare server files
+        id: files
+        env:
+          SURVEY_HOST_PASSWORD: ${{ secrets.SURVEY_HOST_PASSWORD }}
+          SURVEY_DOMAIN: ${{ vars.SURVEY_DOMAIN || ':80' }}
+          SURVEY_PUBLIC_URL: ${{ vars.SURVEY_PUBLIC_URL }}
+          HTTP_PORT: ${{ vars.HTTP_PORT || '80' }}
+          HTTPS_PORT: ${{ vars.HTTPS_PORT || '443' }}
+        run: |
+          test -n "$SURVEY_HOST_PASSWORD" || { echo "::error::Secret SURVEY_HOST_PASSWORD is not set"; exit 1; }
+          {
+            printf 'IMAGE_PREFIX=%s\n' '${{ needs.build.outputs.prefix }}'
+            printf 'TAG=%s\n' '${{ github.sha }}'
+            printf 'SURVEY_HOST_PASSWORD=%s\n' "$SURVEY_HOST_PASSWORD"
+            printf 'SURVEY_DOMAIN=%s\n' "$SURVEY_DOMAIN"
+            [ -n "$SURVEY_PUBLIC_URL" ] && printf 'SURVEY_PUBLIC_URL=%s\n' "$SURVEY_PUBLIC_URL"
+            printf 'HTTP_PORT=%s\nHTTPS_PORT=%s\n' "$HTTP_PORT" "$HTTPS_PORT"
+          } > server.env
+          echo "::add-mask::$(base64 -w0 server.env)"
+          echo "env_b64=$(base64 -w0 server.env)" >> "$GITHUB_OUTPUT"
+          echo "compose_b64=$(base64 -w0 .github/deploy/compose.yaml)" >> "$GITHUB_OUTPUT"
+          rm server.env
+      - name: Deploy over SSH
+        uses: appleboy/ssh-action@v1
+        env:
+          ENV_B64: ${{ steps.files.outputs.env_b64 }}
+          COMPOSE_B64: ${{ steps.files.outputs.compose_b64 }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEPLOY_DIR: ${{ vars.DEPLOY_DIR || '/opt/word-rise' }}
+          HEALTH_PORT: ${{ vars.HTTP_PORT || '80' }}
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          port: ${{ secrets.SSH_PORT || 22 }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          password: ${{ secrets.SSH_PASSWORD }}
+          envs: ENV_B64,COMPOSE_B64,GHCR_USER,GHCR_TOKEN,DEPLOY_DIR,HEALTH_PORT
+          command_timeout: 15m
+          script: |
+            set -eu
+            mkdir -p "$DEPLOY_DIR" && chmod 700 "$DEPLOY_DIR" && cd "$DEPLOY_DIR"
+            echo "$COMPOSE_B64" | base64 -d > compose.yaml
+            umask 077 && echo "$ENV_B64" | base64 -d > .env
+            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+            docker compose pull
+            docker logout ghcr.io
+            docker compose up -d --no-build --remove-orphans
+            for i in $(seq 1 30); do
+              curl -fsS -o /dev/null "http://127.0.0.1:${HEALTH_PORT}/healthz" && { echo "healthy"; break; }
+              [ "$i" = 30 ] && { docker compose logs --tail 50; exit 1; }
+              sleep 2
+            done
+            docker image prune -f --filter "until=168h"
