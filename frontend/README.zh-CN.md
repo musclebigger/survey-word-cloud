@@ -1,5 +1,7 @@
 # Word Rise 前端
 
+[English](README.md) | 简体中文
+
 技术栈：Vite + React + TypeScript，多页面应用。题目和统计都来自后端（接口文档见 [backend/README.md](../backend/README.md)），前端不预置任何题目。效果属于展示层，由前端提供。
 
 | 页面 | 入口 | 地址 |
@@ -34,7 +36,8 @@ src/
 │   ├── blocks/       3D 透视方块
 │   ├── bars/         排名柱状图
 │   ├── bubbles/      气泡池（Canvas，自带简易物理模拟）
-│   └── constellation/ 星座（Canvas，最小生成树连线）
+│   ├── constellation/ 星座（Canvas，最小生成树连线）
+│   └── letterpress/  活字印刷（重复的票会加深墨迹）
 ├── pages/
 │   ├── admin/        路由、会话（登录）、各页面、components/
 │   ├── guest/        参与者页面，按题型渲染输入
